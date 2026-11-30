@@ -6,7 +6,7 @@
 # no git, Homebrew, or Python:
 #   skills/video-downloader/bin/      yt-dlp (latest release, unpacked build)
 #   skills/video-downloader/runtime/  ffmpeg + ffprobe (built from source), deno, python3
-# Users unzip it and double-click 安装.command (packaging/macos/).
+# Users unzip it and double-click Install.command (packaging/macos/).
 #
 # usage: packaging/build-macos.sh <arm64|x86_64> [version]
 set -euo pipefail

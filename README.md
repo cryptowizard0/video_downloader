@@ -27,12 +27,12 @@
 **用安装包安装（推荐，不需要任何技术基础）**
 
 1. 从 [Releases](https://github.com/cryptowizard0/video_downloader/releases/latest) 下载安装包：Apple 芯片（M1 及以后）选 `macos-arm64.zip`，Intel 芯片选 `macos-x86_64.zip`。不确定的话，点屏幕左上角苹果菜单 →"关于本机"，看"芯片"一栏
-2. 双击解压，打开 `Video Downloader` 文件夹，双击 `安装.command`
-3. 第一次会提示无法验证开发者，点"完成"。打开"系统设置 → 隐私与安全性"，在下方找到"已阻止'安装.command'"，点"仍要打开"并输入密码。macOS 14 及更早版本：右键点 `安装.command` →"打开"
+2. 双击解压，打开 `Video Downloader` 文件夹，双击 `Install.command`
+3. 第一次会提示无法验证开发者，点"完成"。打开"系统设置 → 隐私与安全性"，在下方找到"已阻止'Install.command'"，点"仍要打开"并输入密码。macOS 14 及更早版本：右键点 `Install.command` →"打开"
 4. 安装完成后，Chrome 会打开扩展程序页面，访达里会选中 `browser-extension` 文件夹。打开页面右上角的"开发者模式"，把这个文件夹拖进页面
 5. 点地址栏右边的拼图图标，把 Video Downloader 固定到工具栏
 
-程序装在 `~/Applications/Video Downloader/`，自带 yt-dlp、ffmpeg、deno 和 Python，不需要 Homebrew。卸载：双击那个文件夹里的 `卸载.command`，再在扩展页移除插件。
+程序装在 `~/Applications/Video Downloader/`，自带 yt-dlp、ffmpeg、deno 和 Python，不需要 Homebrew。卸载：双击那个文件夹里的 `Uninstall.command`，再在扩展页移除插件。
 
 **从源码安装（开发者）**
 
@@ -98,9 +98,9 @@ skills/video-downloader/scripts/download-video.sh "https://www.bilibili.com/vide
 
 | 现象 | 处理 |
 |------|------|
-| YouTube 下载报错，或 yt-dlp 提示版本太旧 | 安装包用户：双击 `~/Applications/Video Downloader/更新 yt-dlp.command`。源码用户：运行 `skills/video-downloader/scripts/update-yt-dlp.sh`，用的是 Homebrew 装的 yt-dlp 就运行 `brew upgrade yt-dlp` |
+| YouTube 下载报错，或 yt-dlp 提示版本太旧 | 安装包用户：双击 `~/Applications/Video Downloader/Update yt-dlp.command`。源码用户：运行 `skills/video-downloader/scripts/update-yt-dlp.sh`，用的是 Homebrew 装的 yt-dlp 就运行 `brew upgrade yt-dlp` |
 | "Sign in to confirm you're not a bot" | 加 `--cookies-from-browser chrome`（插件默认带了，agent 按 `SKILL.md` 下载 YouTube 时也会加） |
-| 插件提示"找不到本机程序"或"没有授权给这个扩展" | 安装包用户：重新双击 `安装.command`。源码用户：在仓库目录运行 `./install.sh --browser`。然后重新打开弹窗 |
+| 插件提示"找不到本机程序"或"没有授权给这个扩展" | 安装包用户：重新双击 `Install.command`。源码用户：在仓库目录运行 `./install.sh --browser`。然后重新打开弹窗 |
 | agent 不知道有这个 skill | 在本仓库外使用要先运行 `./install.sh`，再新开一个会话 |
 
 yt-dlp 按这个顺序找：`$YT_DLP` → PATH 里的 `yt-dlp` → `skills/video-downloader/bin/yt-dlp`。都没有时从官方 GitHub Release 下载并校验 SHA-256。macOS 上用的是解压版（`bin/yt-dlp_macos/`），因为单文件版在 Chrome 启动的程序里会被 macOS 拒绝加载。
