@@ -1,0 +1,69 @@
+// Shared helpers for talking to the native host (native-host/host.py).
+
+export const HOST_NAME = "com.video_downloader.host";
+
+export const MODE_LABELS = {
+  full: "视频 + 双语字幕",
+  video: "只要视频",
+  subs: "只要字幕",
+};
+
+// Send one request to the native host; Chrome starts it, gets the reply, and it exits.
+export function callHost(message) {
+  return new Promise((resolve, reject) => {
+    chrome.runtime.sendNativeMessage(HOST_NAME, message, (reply) => {
+      if (chrome.runtime.lastError) {
+        reject(new Error(chrome.runtime.lastError.message));
+      } else if (!reply || !reply.ok) {
+        reject(new Error(reply?.error || "本机程序没有返回结果"));
+      } else {
+        resolve(reply);
+      }
+    });
+  });
+}
+
+export function isDownloadable(url) {
+  return /^https?:\/\//.test(url || "");
+}
+
+export function isYouTubeVideo(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  const host = parsed.hostname.replace(/^(www|m)\./, "");
+  if (host === "youtu.be") {
+    return parsed.pathname.length > 1;
+  }
+  if (host !== "youtube.com" && host !== "music.youtube.com") {
+    return false;
+  }
+  return (
+    (parsed.pathname === "/watch" && parsed.searchParams.has("v")) ||
+    parsed.pathname.startsWith("/shorts/") ||
+    parsed.pathname.startsWith("/live/")
+  );
+}
+
+// YouTube gets the full video + bilingual subtitles flow by default, like the skill.
+export function defaultMode(url) {
+  return isYouTubeVideo(url) ? "full" : "video";
+}
+
+// Turn Chrome's native messaging errors into something actionable.
+export function explainHostError(error) {
+  const text = String(error?.message || error);
+  if (text.includes("native messaging host not found")) {
+    return "找不到本机程序。请在仓库目录运行 ./install.sh --browser，然后重新打开这个窗口。";
+  }
+  if (text.includes("forbidden")) {
+    return "本机程序没有授权给这个扩展。请重新运行 ./install.sh --browser。";
+  }
+  if (text.includes("Native host has exited") || text.includes("Error when communicating")) {
+    return "本机程序启动失败。请确认已安装 python3（brew install python）。";
+  }
+  return text;
+}

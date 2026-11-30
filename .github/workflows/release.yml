@@ -1,0 +1,48 @@
+name: Release packages
+
+# Builds the macOS double-click packages (packaging/build-macos.sh) for both
+# Apple silicon and Intel and attaches them to the GitHub release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and upload to, e.g. v0.0.1
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x86_64]
+    # An Apple silicon runner; the x86_64 package is cross-compiled.
+    runs-on: macos-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Install nasm for x86_64 assembly
+        if: matrix.arch == 'x86_64'
+        run: brew install nasm
+
+      - name: Cache the ffmpeg build
+        uses: actions/cache@v4
+        with:
+          path: dist/cache/ffmpeg-${{ matrix.arch }}
+          key: ffmpeg-${{ matrix.arch }}-${{ hashFiles('packaging/build-ffmpeg.sh') }}
+
+      - name: Build the package
+        run: packaging/build-macos.sh "${{ matrix.arch }}" "$TAG"
+
+      - name: Upload it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "dist/video-downloader-$TAG-macos-${{ matrix.arch }}.zip" --clobber

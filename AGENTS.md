@@ -1,0 +1,100 @@
+# AGENTS.md - Project Orchestration & Guidelines
+
+This document serves as the primary guidance for AI agents (Build, Plan, Sisyphus, etc.) operating within the `video_downloader` repository. 
+
+## Project Overview
+A lightweight video downloading utility built around `yt-dlp`, packaged as one agent skill (`skills/video-downloader/`) that Claude Code, Codex, and other `SKILL.md`-aware agents can use to download videos from platforms like YouTube, Bilibili, and Twitter into `~/Downloads/video-downloader/`.
+
+## 1. Development Workflow & Commands
+
+### Infrastructure
+- **Core Tool**: `yt-dlp`, resolved by `skills/video-downloader/scripts/common.sh` in this order: `$YT_DLP` → `yt-dlp` on `PATH` → `skills/video-downloader/bin/yt-dlp` (downloaded from the official GitHub release and SHA-256 verified on first use; not committed). On macOS it is the unpacked build (`bin/yt-dlp_macos/`, with `bin/yt-dlp` linking to it), never the single-file `yt-dlp_macos`: that one unpacks Python into a temp folder on every run, and macOS refuses to load those files in processes Chrome starts (they inherit Chrome's quarantine), which breaks the browser extension.
+- **Storage**: Downloads go to `~/Downloads/video-downloader/` by default, wherever the scripts run from; the Chrome extension uses the same folder. Override with `VIDEO_DOWNLOADER_OUTPUT`. Never download into a project directory: when the skill is installed globally, that would drop videos into other repos.
+- **Layout**: each video gets its own folder, `~/Downloads/video-downloader/<title>/<title>.<ext>`. After the default YouTube flow it holds only `[subbed].mp4`: the original video and the `.srt` files are deleted once muxed, unless `--keep-original` / `--keep-subs` is passed.
+
+### Common Commands
+Since this project does not use a traditional task runner (like npm or make), agents should use direct shell commands:
+
+- **Download Video**: 
+  ```bash
+  skills/video-downloader/scripts/download-video.sh "[URL]"
+  ```
+- **Download YouTube Video With Embedded Bilingual Subtitles (Default for YouTube)**:
+  ```bash
+  skills/video-downloader/scripts/download-youtube-with-subs.sh --cookies-from-browser chrome "[URL]"
+  ```
+- **Download YouTube Subtitles (EN + ZH + bilingual)**:
+  ```bash
+  skills/video-downloader/scripts/download-youtube-subs.sh --cookies-from-browser chrome "[URL]"
+  ```
+- **Mux Subtitles Into MP4 (QuickTime-friendly)**:
+  ```bash
+  skills/video-downloader/scripts/mux-video-subs.sh "$HOME/Downloads/video-downloader/<title>/<title>.mp4" "$HOME/Downloads/video-downloader/<title>/<title>.bilingual.zh-en.srt"
+  ```
+- **Check Downloads**:
+  ```bash
+  ls -lh ~/Downloads/video-downloader/
+  ```
+- **Update yt-dlp** (when YouTube downloads start failing or yt-dlp warns it is outdated):
+  ```bash
+  skills/video-downloader/scripts/update-yt-dlp.sh
+  ```
+  (`bin/yt-dlp -U` can't update the macOS unpacked build.)
+- **Install the skill for all projects** (installs ffmpeg and deno with Homebrew if missing and fetches yt-dlp, then links into `~/.agents/skills`, `~/.claude/skills`, `~/.codex/skills`):
+  ```bash
+  ./install.sh
+  ```
+- **Install only the dependencies** (ffmpeg, deno, yt-dlp; every install mode does this first unless `--no-deps` is passed):
+  ```bash
+  ./install.sh --deps
+  ```
+
+## 2. Code & Tooling Guidelines
+
+### File Structure
+- `skills/video-downloader/`: The only real copy of the skill: `SKILL.md`, `scripts/`, and the git-ignored `bin/` holding yt-dlp.
+- `.claude/skills/video-downloader`, `.agents/skills/video-downloader`: Symlinks to `skills/video-downloader/`. Edit the real folder, never replace these links with copies.
+- `install.sh`: Installs missing ffmpeg/deno with Homebrew and fetches yt-dlp, then links the skill into user-level agent skill folders; `--browser` registers the Chrome native messaging host instead; `--deps` stops after the dependencies.
+- `packaging/`: Builds the double-click macOS release zip. `build-macos.sh <arm64|x86_64> [version]` bundles the project files with yt-dlp, ffmpeg/ffprobe (compiled from the official source by `build-ffmpeg.sh`: LGPL, no external libraries, only macOS system libraries linked), deno, and python-build-standalone, all pinned by SHA-256. `macos/*.command` are the install, uninstall, and update-yt-dlp scripts shipped in the zip. `.github/workflows/release.yml` builds both zips and attaches them when a release is published. When bumping a pinned tool, update its version and SHA-256 together.
+- `skills/video-downloader/runtime/`: Git-ignored; exists only in the release package and holds the bundled tools. `common.sh` and `native-host/host.sh` put `runtime/bin` first on PATH, so a package never needs Homebrew or the system Python.
+- `browser-extension/`: Chrome MV3 extension (popup, right-click menu, notifications). It never downloads itself; it sends `{type, url, mode}` requests to the native host.
+- `native-host/`: `host.sh` (sets PATH for Homebrew tools, Chrome gives a bare one) runs `host.py`, which starts each download as a detached worker calling the skill scripts with `VIDEO_DOWNLOADER_OUTPUT` set to its configured folder (default `~/Downloads/video-downloader`, the same as the scripts' default). Job state lives in `~/Library/Application Support/video-downloader/jobs/`. Keep the host's request types and URL validation strict; never pass extension-supplied options through to yt-dlp.
+
+### Style & Conventions
+1. **Shell Scripting**:
+   - Use absolute paths or project-root relative paths (avoiding `cd` where possible).
+   - Shared logic (yt-dlp lookup, downloads folder) lives in `scripts/common.sh`; source it instead of re-deriving paths from the script's location.
+   - Ensure downloads land in the shared downloads folder from `resolve_downloads_dir` in `common.sh`; never hard-code a path inside the repo.
+   - Prefer the skill wrapper script for default video downloads. It avoids HLS/m3u8 formats that can produce an unreadable TS stream with a `.mp4` extension when `ffmpeg` is unavailable.
+   - For YouTube requests, default to the full wrapper flow that downloads the video, fetches bilingual subtitles, and muxes them into a QuickTime-friendly MP4 unless the user explicitly asks for video-only output.
+2. **Error Handling**:
+   - The scripts create the downloads folder when it is missing; don't create one inside the project.
+   - Capture and report `yt-dlp` exit codes. If a download fails, analyze the stderr for common issues (e.g., age restriction, geo-blocking, or outdated binary).
+   - If `ffmpeg` is not installed, do not default to formats that require merging or remuxing.
+   - For YouTube subtitle requests, prefer downloading `en-orig/en` and `zh-Hans` timed subtitles from YouTube first. Only introduce external translation if no Chinese subtitle track is available.
+   - For subtitle muxing requests, prefer MP4 + `mov_text` when the user targets QuickTime. Fail early with a clear message if `ffmpeg` is unavailable.
+3. **Naming Conventions**:
+   - Downloads should preserve original video titles where possible using `yt-dlp` templates.
+   - Script modifications should follow clean, documented bash/python standards if applicable.
+
+## 3. Agent Orchestration Rules
+
+### The Orchestrator Contract
+- **Delegate First**: For complex research on `yt-dlp` flags, delegate to the `librarian` agent. For file system exploration, use `explore`.
+- **Validation**: After every download attempt, run `ls -lh "$HOME/Downloads/video-downloader/<title>/"` and `file <downloaded-file>` to verify both existence and container type. If an `.mp4` reports as MPEG transport stream, the download is not safely playable and should be retried with a safer format strategy.
+- **Validation**: After subtitle download, verify that `.srt` files were created and inspect a short excerpt to confirm timestamps and language pairing.
+- **Validation**: After subtitle muxing, verify the output file exists and inspect streams with `ffprobe` to confirm a subtitle track is present.
+- **Validation**: For the default YouTube flow, only `*[subbed].mp4` remains (the original video and `.srt` files are deleted after muxing). Run `file` and `ffprobe` on it, and check the subtitle pairing from the embedded track: `ffmpeg -v quiet -i "<title>[subbed].mp4" -map 0:s:0 -f srt - | head -n 12`.
+
+### Subagent Selection
+- **Librarian**: Use for looking up `yt-dlp` documentation, supported sites, or specific extractor arguments.
+- **Explore**: Use for finding specific videos in `~/Downloads/video-downloader/` or checking skill directory structure.
+- **Sisyphus**: Use for multi-step batch download tasks or complex re-encoding workflows.
+
+## 4. Environment Context
+- **Date**: 2026-01-26
+- **System**: Darwin (macOS)
+- **Pathing**: Scripts can run from any directory; downloads go to `~/Downloads/video-downloader/` unless `VIDEO_DOWNLOADER_OUTPUT` is set. If yt-dlp cannot be found or downloaded, set `YT_DLP` or install it with `brew install yt-dlp`.
+
+---
+*Note: This file is a living document. Agents are encouraged to propose updates to this file if they discover new patterns or requirements.*

@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Video Downloader",
+  "version": "0.0.1",
+  "description": "用本机的 yt-dlp 下载当前页面的视频；YouTube 默认内嵌中英双语字幕。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyllsBSt6xR0JUIJmTfGbl6/xExQUX9G2uQ9nniQ4b5k9Ok95iTgJar29J+t0x58fgENNg9j0bcIOK5cIFGM6Baee5Xh6iKj5i5WAPu9J6L1YRwlIFZLROw44GUF6iK1TdNoCmktJH2E3oqI2aTChag2vK4mVYAdXwyRaIu5tdaJU+UFBPur/xeompwTIhI4fz8hqaVr5+sQwFcFmVgGvyY+mxUpBpVcgkN5BqvKKaoHkKutdk9eaDfhg1LYOa+i9bNTLD3r+YnZ+3cDwfkwKe+u32UxPtdwAWR+CiJtX/+VD7QvDRyFQxxMh8aguhBEw9TGtUT/RDrP4SAWZ/eGvgwIDAQAB",
+  "minimum_chrome_version": "116",
+  "permissions": ["nativeMessaging", "activeTab", "contextMenus", "notifications", "storage", "alarms"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Video Downloader",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

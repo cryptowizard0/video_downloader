@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>Video Downloader</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <img src="icons/icon32.png" alt="" width="20" height="20" />
+      <h1>Video Downloader</h1>
+    </header>
+
+    <section class="page">
+      <div id="page-url" class="url"></div>
+      <div id="actions" class="actions"></div>
+      <p id="page-hint" class="hint"></p>
+    </section>
+
+    <p id="host-error" class="host-error" hidden></p>
+
+    <section>
+      <div class="section-head">
+        <h2>下载任务</h2>
+        <button id="open-folder" class="link" type="button">打开下载文件夹</button>
+      </div>
+      <ul id="jobs" class="jobs"></ul>
+      <p id="no-jobs" class="hint">还没有下载任务</p>
+    </section>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

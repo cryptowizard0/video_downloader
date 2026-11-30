@@ -1,0 +1,30 @@
+# Downloaded media and generated subtitle artifacts
+/downloads/
+
+# yt-dlp is downloaded on first use, not committed
+/skills/video-downloader/bin/
+
+# Bundled tools and build output of the release package (packaging/)
+/skills/video-downloader/runtime/
+/dist/
+
+# Safety net: never commit media files anywhere in the repo
+*.mp4
+*.mkv
+*.webm
+*.mov
+*.m4a
+*.mp3
+*.ts
+*.part
+*.ytdl
+*.srt
+*.vtt
+
+# macOS metadata and Finder clippings
+.DS_Store
+*.textClipping
+
+# Python cache files
+__pycache__/
+*.py[cod]

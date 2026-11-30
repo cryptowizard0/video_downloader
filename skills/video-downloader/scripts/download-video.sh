@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Download a video to <downloads>/<title>/<title>.<ext>, preferring a directly playable format.
+# usage: download-video.sh [extra yt-dlp args...] <url>
+set -euo pipefail
+
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${script_dir}/common.sh"
+
+yt_dlp="$(resolve_yt_dlp)"
+downloads_dir="$(resolve_downloads_dir)"
+
+has_output=0
+has_format=0
+has_sort=0
+
+for arg in "$@"; do
+  case "${arg}" in
+    -o|--output|--output=*)
+      has_output=1
+      ;;
+    -f|--format|--format=*)
+      has_format=1
+      ;;
+    -S|--format-sort|--format-sort=*)
+      has_sort=1
+      ;;
+  esac
+done
+
+args=("$@")
+
+if [[ "${has_output}" -eq 0 ]]; then
+  # One folder per video: downloads/<title>/<title>.ext
+  args+=(-o "${downloads_dir}/%(title)s/%(title)s.%(ext)s")
+fi
+
+if [[ "${has_format}" -eq 0 ]]; then
+  if command -v ffmpeg >/dev/null 2>&1; then
+    args+=(
+      -f "bv*+ba/b"
+      --merge-output-format mp4
+    )
+  else
+    # Prefer directly playable progressive files when ffmpeg is unavailable.
+    args+=(
+      -f "best[ext=mp4][acodec!=none][vcodec!=none][protocol!=m3u8][protocol!=m3u8_native]/best[acodec!=none][vcodec!=none][protocol!=m3u8][protocol!=m3u8_native]/best[protocol!=m3u8][protocol!=m3u8_native]"
+    )
+  fi
+fi
+
+if [[ "${has_sort}" -eq 0 ]]; then
+  # QuickTime plays H.264 + AAC on every Mac; AV1/VP9 + Opus often fail.
+  # Prefer avc (then h265 > vp9 > av1) and m4a audio. On YouTube this usually caps
+  # quality at 1080p; pass your own -S (e.g. -S res) to rank by resolution instead.
+  args+=(-S "+vcodec:avc,+acodec:m4a")
+fi
+
+exec "${yt_dlp}" "${args[@]}"
