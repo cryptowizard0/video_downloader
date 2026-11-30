@@ -37,17 +37,27 @@ if [[ ${#args[@]} -gt 0 ]]; then
         echo "download-youtube-subs.sh does not support custom -o/--output; subtitles go to the downloads folder deterministically" >&2
         exit 1
         ;;
+      --yes-playlist)
+        echo "download-youtube-subs.sh fetches subtitles for one video at a time and does not support --yes-playlist" >&2
+        exit 1
+        ;;
     esac
   done
 fi
 
 # Ask yt-dlp for the filename-safe title (e.g. ":" -> "：", "/" -> "⧸") so this
 # folder matches the one download-video.sh creates with the same template.
-title_args=(--skip-download --no-warnings -o "%(title)s" --print filename)
+# single_video_args keeps this to the linked video and refuses playlist links.
+title_args=("${single_video_args[@]}" --skip-download --no-warnings -o "%(title)s" --print filename)
 if [[ ${#args[@]} -gt 0 ]]; then
   title_args+=("${args[@]}")
 fi
-title="$("${yt_dlp}" "${title_args[@]}" -- "${url}" 2>/dev/null || echo "")"
+title_status=0
+title="$("${yt_dlp}" "${title_args[@]}" -- "${url}" 2>/dev/null)" || title_status=$?
+if stopped_at_list "${title_status}" ${args[@]+"${args[@]}"}; then
+  explain_list_link "${url}"
+  exit "${list_link_exit}"
+fi
 if [[ -z "${title}" ]]; then
   echo "failed to extract video title for ${url}" >&2
   exit 1
@@ -62,6 +72,7 @@ output_template="${temp_dir}/%(title)s.%(ext)s"
 # yt-dlp keeps the human-made one. YouTube names the Chinese translation of a
 # human-made English track "zh-Hans-en" ("Chinese (Simplified) from English").
 yt_dlp_args=(
+  "${single_video_args[@]}"
   --skip-download
   --write-subs
   --write-auto-subs

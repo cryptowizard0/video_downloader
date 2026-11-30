@@ -52,6 +52,9 @@ skills/video-downloader/scripts/download-youtube-with-subs.sh --cookies-from-bro
 # 仅下载视频（任意支持站点）
 skills/video-downloader/scripts/download-video.sh "https://www.bilibili.com/video/BV..."
 
+# 下载整个播放列表或频道（默认只下载链接指向的那一个视频，列表链接会被拒绝）
+skills/video-downloader/scripts/download-video.sh --yes-playlist "https://www.youtube.com/playlist?list=PLAYLIST_ID"
+
 # 仅下载 YouTube 字幕 / 手动内嵌字幕 / 更新 yt-dlp
 skills/video-downloader/scripts/download-youtube-subs.sh --cookies-from-browser chrome "https://www.youtube.com/watch?v=VIDEO_ID"
 skills/video-downloader/scripts/mux-video-subs.sh "<视频.mp4>" "<字幕.srt>"

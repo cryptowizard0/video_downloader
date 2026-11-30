@@ -53,6 +53,8 @@ MODES = {
     "video": "download-video.sh",
     "subs": "download-youtube-subs.sh",
 }
+# The scripts exit with this when the link is a playlist or channel (list_link_exit in common.sh).
+LIST_LINK_EXIT = 3
 FINISHED = {"done", "failed", "cancelled"}
 MAX_JOBS_KEPT = 50
 MAX_URL_LENGTH = 4096
@@ -435,6 +437,9 @@ def download(job_dir, job):
         job.update(status="cancelled", stage="已取消")
     elif return_code == 0:
         job.update(status="done", stage="完成", percent=100.0)
+    elif return_code == LIST_LINK_EXIT:
+        error = "这是播放列表或频道的链接，一次只能下载一个视频。请打开其中一个视频再下载。"
+        job.update(status="failed", stage="失败", error=error)
     else:
         # yt-dlp errors start with "ERROR:"; the skill scripts print their own message last.
         errors = [line for line in recent if line.startswith("ERROR")] or list(recent) or ["未知错误"]

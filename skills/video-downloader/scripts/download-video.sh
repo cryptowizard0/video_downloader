@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Download a video to <downloads>/<title>/<title>.<ext>, preferring a directly playable format.
-# usage: download-video.sh [extra yt-dlp args...] <url>
+# Only the video the link points to downloads: a video opened inside a playlist
+# gets just that video, and a playlist or channel link is refused. Pass
+# --yes-playlist to download every video in the list.
+# usage: download-video.sh [--yes-playlist] [extra yt-dlp args...] <url>
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,9 +15,13 @@ downloads_dir="$(resolve_downloads_dir)"
 has_output=0
 has_format=0
 has_sort=0
+whole_list=0
 
 for arg in "$@"; do
   case "${arg}" in
+    --yes-playlist)
+      whole_list=1
+      ;;
     -o|--output|--output=*)
       has_output=1
       ;;
@@ -55,4 +62,14 @@ if [[ "${has_sort}" -eq 0 ]]; then
   args+=(-S "+vcodec:avc,+acodec:m4a")
 fi
 
-exec "${yt_dlp}" "${args[@]}"
+if [[ "${whole_list}" -eq 1 ]]; then
+  exec "${yt_dlp}" "${args[@]}"
+fi
+
+status=0
+"${yt_dlp}" "${single_video_args[@]}" "${args[@]}" || status=$?
+if stopped_at_list "${status}" "$@"; then
+  explain_list_link "${!#}"
+  exit "${list_link_exit}"
+fi
+exit "${status}"

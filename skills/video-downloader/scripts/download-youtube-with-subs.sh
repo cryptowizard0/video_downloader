@@ -4,6 +4,8 @@
 # original video and the .srt files are deleted once they are muxed.
 #   --keep-original  keep the video without subtitles
 #   --keep-subs      keep the .srt files
+# Only the linked video is handled: a video opened inside a playlist gets just
+# that video, and a playlist or channel link is refused.
 # usage: download-youtube-with-subs.sh [--keep-original] [--keep-subs] [extra yt-dlp args...] <youtube-url>
 # Prints the [subbed].mp4 path as its last line.
 set -euo pipefail
@@ -33,6 +35,10 @@ if [[ $# -gt 1 ]]; then
         ;;
       -o|--output|--output=*)
         echo "download-youtube-with-subs.sh does not support custom -o/--output; the one-step flow relies on deterministic paths in the downloads folder" >&2
+        exit 1
+        ;;
+      --yes-playlist)
+        echo "download-youtube-with-subs.sh handles one video at a time and does not support --yes-playlist; to download every video in a list, run download-video.sh --yes-playlist" >&2
         exit 1
         ;;
       *)

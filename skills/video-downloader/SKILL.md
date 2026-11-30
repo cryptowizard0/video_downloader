@@ -23,6 +23,14 @@ description: 使用 yt-dlp 下载在线视频（YouTube、Bilibili、Twitter/X�
 
 标题里的 `:`、`/`、`?` 等字符会被 yt-dlp 换成全角字符（如 `：`、`⧸`），这是正常的。
 
+## 一次只下载一个视频
+
+所有脚本默认只下载链接指向的那一个视频：
+- 在播放列表或合辑（Mix）里打开的视频，链接形如 `watch?v=X&list=Y`，只下载视频 X，不会下载整个列表。页面上的推荐视频本来就不会下载。
+- 播放列表、频道等视频列表的链接（如 `youtube.com/playlist?list=...`、`youtube.com/@name`）会被拒绝，什么都不下载，脚本报错并以退出码 3 结束。
+
+只有用户明确说要下载整个列表或频道时，才用 `download-video.sh --yes-playlist "URL"`；拿不准就先问用户。字幕相关的两个脚本一次只处理一个视频，不支持 `--yes-playlist`。
+
 ## 选哪个脚本
 
 | 用户要什么 | 用这个 |
@@ -56,6 +64,7 @@ description: 使用 yt-dlp 下载在线视频（YouTube、Bilibili、Twitter/X�
 - 没传 `-o` 时，输出到 `<下载目录>/<title>/<title>.<ext>`
 - 没传 `-f` 时：有 `ffmpeg` 就下载最佳音视频并合并成 MP4；没有 `ffmpeg` 就只选单文件、非 m3u8 的格式
 - 没传 `-S` 时：优先选 QuickTime 在所有 Mac 上都能播的 H.264 视频 + AAC 音频，没有才依次退回 H.265、VP9、AV1。YouTube 上 H.264 一般最高 1080p；要更高画质可以传 `-S res`（AV1/VP9 在较老的 Mac 上 QuickTime 可能播不了）
+- 没传 `--yes-playlist` 时只下载一个视频，见上面的"一次只下载一个视频"
 - 其余参数原样传给 yt-dlp
 
 ### 只下载 YouTube 字幕

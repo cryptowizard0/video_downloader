@@ -31,6 +31,38 @@ resolve_downloads_dir() {
   (cd "${dir}" && pwd)
 }
 
+# yt-dlp options that limit a run to the one video a link points to.
+# --no-playlist: a video opened inside a playlist or Mix (watch?v=X&list=Y) gets
+#   just video X, not the whole list.
+# The rest: a link to a playlist, a channel, or another list of videos stops at
+#   the list's first entry, before anything downloads, and yt-dlp exits with 101.
+#   --flat-playlist leaves each entry as a link to its video page (_type "url"),
+#   the filter rejects that, and --lazy-playlist stops before fetching the rest.
+single_video_args=(--no-playlist --flat-playlist --lazy-playlist --break-match-filters "_type!=?url")
+
+# Exit code of the scripts when they refuse a list link, so callers such as the
+# native host can tell it apart from a failed download.
+list_link_exit=3
+
+# True when yt-dlp exit status $1 means single_video_args stopped at a list.
+# yt-dlp also exits with 101 for --max-downloads and the --break-* options, so it
+# doesn't count when the caller's own yt-dlp arguments ($2...) include those.
+stopped_at_list() {
+  [[ "$1" -eq 101 ]] || return 1
+  shift
+  local arg
+  for arg in "$@"; do
+    case "${arg}" in
+      --max-downloads* | --break-*) return 1 ;;
+    esac
+  done
+  return 0
+}
+
+explain_list_link() {
+  echo "$1 is a playlist, a channel, or another list of videos, so nothing was downloaded. Pass the link of a single video; to download every video in the list, run download-video.sh --yes-playlist." >&2
+}
+
 # Print the yt-dlp release asset that runs on this OS/CPU.
 # macOS gets the unpacked build (yt-dlp_macos.zip), not the single-file yt-dlp_macos:
 # the single-file build unpacks its own Python into a temp folder on every run, and
