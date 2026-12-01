@@ -4,8 +4,11 @@ import {
   MODE_LABELS,
   callHost,
   explainHostError,
+  getKeepSubs,
   isDownloadable,
   isYouTubeVideo,
+  setKeepSubs,
+  startMessage,
 } from "./native.js";
 
 const STATUS_TEXT = {
@@ -25,6 +28,8 @@ async function init() {
   // activeTab lets us read the URL of the tab the popup was opened on.
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   currentUrl = tab?.url || "";
+  $("keep-subs").checked = await getKeepSubs();
+  $("keep-subs").addEventListener("change", (event) => setKeepSubs(event.target.checked));
   renderPage();
 
   $("open-folder").addEventListener("click", () => {
@@ -59,20 +64,22 @@ function renderPage() {
     button.type = "button";
     button.textContent = MODE_LABELS[mode];
     button.className = index === 0 ? "primary" : "";
-    button.addEventListener("click", () => start(currentUrl, mode, button));
+    button.addEventListener("click", () => start(currentUrl, mode, $("keep-subs").checked, button));
     actions.append(button);
   });
+  // Only the full flow deletes the .srt files, so only it needs the choice.
+  $("keep-subs-option").hidden = !youtube;
   $("page-hint").textContent = youtube
     ? "默认下载视频，并内嵌中英双语字幕。"
     : "支持 Bilibili、Twitter/X、Vimeo 等 1700+ 网站。";
 }
 
-async function start(url, mode, button) {
+async function start(url, mode, keepSubs, button) {
   if (button) {
     button.disabled = true;
   }
   try {
-    const { job } = await callHost({ type: "start", url, mode });
+    const { job } = await callHost(startMessage(url, mode, keepSubs));
     await chrome.runtime.sendMessage({ type: "watch", id: job.id });
     await refresh();
   } catch (error) {
@@ -109,7 +116,8 @@ function renderJob(job) {
 
   const meta = document.createElement("div");
   meta.className = "job-meta";
-  let text = `${MODE_LABELS[job.mode] || job.mode} · ${running ? job.stage || STATUS_TEXT[job.status] : STATUS_TEXT[job.status]}`;
+  const mode = `${MODE_LABELS[job.mode] || job.mode}${job.keep_subs ? "（保留字幕）" : ""}`;
+  let text = `${mode} · ${running ? job.stage || STATUS_TEXT[job.status] : STATUS_TEXT[job.status]}`;
   if (running && job.percent != null) {
     text += ` ${job.percent.toFixed(1)}%`;
   }
@@ -139,7 +147,7 @@ function renderJob(job) {
     actions.append(linkButton("取消", () => callHost({ type: "cancel", id: job.id }).then(refresh)));
   }
   if (job.status === "failed" || job.status === "cancelled") {
-    actions.append(linkButton("重试", () => start(job.url, job.mode)));
+    actions.append(linkButton("重试", () => start(job.url, job.mode, job.keep_subs === true)));
   }
   item.append(actions);
   return item;

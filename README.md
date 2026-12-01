@@ -12,7 +12,7 @@
 2. 双击解压并运行 `Install.command`（若系统提示无法验证开发者，在「系统设置 → 隐私与安全性」中点「仍要打开」；macOS 14 及更早版本右键点「打开」）。
 3. 在自动打开的 Chrome 扩展程序页（`chrome://extensions`）开启右上角「开发者模式」，将访达中选中的 `browser-extension` 文件夹拖入页面，固定图标到工具栏即可。
 
-在视频页面点击插件图标，或右键选择「用 Video Downloader 下载」（支持「视频 + 双语字幕」「只要视频」「只要字幕」）。首次下载 YouTube 时如弹出钥匙串提示访问「Chrome Safe Storage」，点击「始终允许」。
+在视频页面点击插件图标，或右键选择「用 Video Downloader 下载」（支持「视频 + 双语字幕」「只要视频」「只要字幕」）。勾选弹窗里的「保留字幕文件」后，「视频 + 双语字幕」会在 `[subbed].mp4` 旁保留英文、中文和双语 `.srt`，方便做自动总结；这个选择会被记住，右键菜单也按它来。首次下载 YouTube 时如弹出钥匙串提示访问「Chrome Safe Storage」，点击「始终允许」。
 
 - **更新 yt-dlp**：双击 `~/Applications/Video Downloader/Update yt-dlp.command`
 - **卸载**：双击 `~/Applications/Video Downloader/Uninstall.command`，并在 Chrome 扩展页移除插件

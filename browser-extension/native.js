@@ -53,6 +53,26 @@ export function defaultMode(url) {
   return isYouTubeVideo(url) ? "full" : "video";
 }
 
+// Whether the full flow keeps the .srt files next to [subbed].mp4 (it deletes them
+// by default). The popup's checkbox sets it, and the right-click menu follows it.
+export async function getKeepSubs() {
+  const { keepSubs = false } = await chrome.storage.local.get("keepSubs");
+  return keepSubs === true;
+}
+
+export function setKeepSubs(value) {
+  return chrome.storage.local.set({ keepSubs: value === true });
+}
+
+// The start request for the native host; keep_subs only applies to the full flow.
+export function startMessage(url, mode, keepSubs) {
+  const message = { type: "start", url, mode };
+  if (mode === "full" && keepSubs === true) {
+    message.keep_subs = true;
+  }
+  return message;
+}
+
 // Turn Chrome's native messaging errors into something actionable.
 export function explainHostError(error) {
   const text = String(error?.message || error);

@@ -9,7 +9,8 @@ popup closes, the extension sleeps, or Chrome quits.
 
 Requests (JSON, via Chrome's length-prefixed stdio protocol):
   {"type": "ping"}
-  {"type": "start", "url": "https://...", "mode": "full" | "video" | "subs"}
+  {"type": "start", "url": "https://...", "mode": "full" | "video" | "subs",
+   "keep_subs": true | false}           # optional; full mode keeps the .srt files
   {"type": "status"}
   {"type": "cancel", "id": JOB_ID}
   {"type": "reveal", "id": JOB_ID}      # show the result in Finder
@@ -190,6 +191,9 @@ def handle_start(message):
         raise ValueError("只支持 http/https 网址")
     if mode not in MODES:
         raise ValueError("unknown mode")
+    keep_subs = message.get("keep_subs", False)
+    if not isinstance(keep_subs, bool):
+        raise ValueError("keep_subs must be true or false")
 
     job_id = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
     job_dir = JOBS_DIR / job_id
@@ -198,6 +202,8 @@ def handle_start(message):
         "id": job_id,
         "url": url,
         "mode": mode,
+        # Only the full flow deletes the .srt files, so only it can keep them.
+        "keep_subs": keep_subs and mode == "full",
         "status": "queued",
         "stage": "准备中",
         "percent": None,
@@ -353,6 +359,8 @@ def download(job_dir, job):
         command += ["--cookies-from-browser", config["cookies_browser"]]
     if job["mode"] in ("full", "video"):
         command += ["--print-to-file", "after_move:filepath", str(files_list)]
+    if job["mode"] == "full" and job.get("keep_subs") is True:
+        command.append("--keep-subs")  # a flag of the script, not of yt-dlp
     command.append(job["url"])
 
     env = dict(os.environ, VIDEO_DOWNLOADER_OUTPUT=output_dir)

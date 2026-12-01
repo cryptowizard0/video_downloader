@@ -2,7 +2,15 @@
 // Chrome suspends this worker when idle, so finished downloads are found by
 // polling the native host on an alarm (every 30 s) while any job is watched.
 
-import { MODE_LABELS, callHost, defaultMode, explainHostError, isDownloadable } from "./native.js";
+import {
+  MODE_LABELS,
+  callHost,
+  defaultMode,
+  explainHostError,
+  getKeepSubs,
+  isDownloadable,
+  startMessage,
+} from "./native.js";
 
 const POLL_ALARM = "vd-poll";
 
@@ -36,7 +44,8 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
     return;
   }
   try {
-    const { job } = await callHost({ type: "start", url, mode: defaultMode(url) });
+    // Follow the popup's "keep subtitle files" choice.
+    const { job } = await callHost(startMessage(url, defaultMode(url), await getKeepSubs()));
     await watchJob(job.id);
     notify(`vd-start-${job.id}`, "开始下载", `${MODE_LABELS[job.mode]}：${url}`);
   } catch (error) {

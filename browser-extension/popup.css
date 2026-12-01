@@ -86,6 +86,23 @@ button.link {
   margin: 8px 0 0;
 }
 
+.option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.option[hidden] {
+  display: none;
+}
+
+.option input {
+  margin: 0;
+}
+
 .host-error {
   color: var(--danger);
   background: rgba(220, 38, 38, 0.08);
