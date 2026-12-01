@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Video Downloader",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "用本机的 yt-dlp 下载当前页面的视频；YouTube 默认内嵌中英双语字幕。",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyllsBSt6xR0JUIJmTfGbl6/xExQUX9G2uQ9nniQ4b5k9Ok95iTgJar29J+t0x58fgENNg9j0bcIOK5cIFGM6Baee5Xh6iKj5i5WAPu9J6L1YRwlIFZLROw44GUF6iK1TdNoCmktJH2E3oqI2aTChag2vK4mVYAdXwyRaIu5tdaJU+UFBPur/xeompwTIhI4fz8hqaVr5+sQwFcFmVgGvyY+mxUpBpVcgkN5BqvKKaoHkKutdk9eaDfhg1LYOa+i9bNTLD3r+YnZ+3cDwfkwKe+u32UxPtdwAWR+CiJtX/+VD7QvDRyFQxxMh8aguhBEw9TGtUT/RDrP4SAWZ/eGvgwIDAQAB",
   "minimum_chrome_version": "116",
