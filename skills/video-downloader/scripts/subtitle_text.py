@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Turn an .srt file into a readable, timestamped transcript for summarizing.
+"""Tidy an .srt file into timestamped plain text, the input for writing an article.
 
 Cues are joined into paragraphs of roughly a minute, each prefixed with its
-start time ([mm:ss] or [h:mm:ss]) so a summary can cite where a point was made.
+start time ([mm:ss] or [h:mm:ss]) so an article can cite where a point was made.
 Sound tags such as "[音乐]" / "[Music]" are dropped, and a ">>" speaker marker
 starts a new paragraph.
 
@@ -14,7 +14,10 @@ English line in each cue. --lang picks which side to keep:
   zh    only lines with Chinese characters
   all   every line
 
-usage: srt_to_transcript.py [--lang auto|en|zh|all] [--title TITLE] [--source-name NAME] <input.srt> <output.md>
+The output starts with a header of "- 名称：值" lines (视频目录, 字幕来源,
+字幕语言, 时长) under a "# <title>" line; read_subtitle_text() parses it back.
+
+usage: subtitle_text.py [--lang auto|en|zh|all] [--title TITLE] [--folder DIR] [--source-name NAME] <input.srt> <output.txt>
 """
 # Keep annotations lazy so `int | None` works on macOS's built-in Python 3.9.
 from __future__ import annotations
@@ -112,10 +115,45 @@ def build_paragraphs(entries: list[dict], lang: str) -> list[tuple[int, str]]:
     return paragraphs
 
 
+def language_of(paragraphs: list[tuple[int, str]]) -> str:
+    text = "".join(body for _, body in paragraphs)
+    letters = [ch for ch in text if ch.isalpha()]
+    if not letters:
+        return "未知"
+    if sum(1 for ch in letters if has_cjk(ch)) * 2 > len(letters):
+        return "中文"
+    if sum(1 for ch in letters if ch.isascii()) * 2 > len(letters):
+        return "英文"
+    return "其他"
+
+
+PARAGRAPH_RE = re.compile(r"^\[(\d{1,2}:\d{2}(?::\d{2})?)\] (.*)$")
+HEADER_RE = re.compile(r"^- ([^：]+)：(.*)$")
+
+
+def read_subtitle_text(path: Path) -> tuple[dict, list[tuple[str, str]]]:
+    """Parse a file written by main(): header fields (plus "标题") and (timestamp, text) paragraphs."""
+    meta: dict = {}
+    paragraphs = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("# ") and "标题" not in meta:
+            meta["标题"] = line[2:].strip()
+            continue
+        match = PARAGRAPH_RE.match(line)
+        if match:
+            paragraphs.append((match.group(1), match.group(2)))
+            continue
+        match = HEADER_RE.match(line)
+        if match and not paragraphs:
+            meta[match.group(1)] = match.group(2).strip()
+    return meta, paragraphs
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Turn an .srt file into a timestamped transcript.")
+    parser = argparse.ArgumentParser(description="Tidy an .srt file into timestamped plain text.")
     parser.add_argument("--lang", choices=["auto", "en", "zh", "all"], default="auto")
-    parser.add_argument("--title", help="transcript heading (default: the .srt file name)")
+    parser.add_argument("--title", help="heading (default: the .srt file name)")
+    parser.add_argument("--folder", help="the video's folder, where the article is saved")
     parser.add_argument("--source-name", help="subtitle source shown in the header (default: the .srt file name)")
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)
@@ -132,18 +170,17 @@ def main() -> int:
 
     paragraphs = build_paragraphs(entries, lang)
     if not paragraphs:
-        print(f"no transcript text left in {args.input} with --lang {lang}", file=sys.stderr)
+        print(f"no subtitle text left in {args.input} with --lang {lang}", file=sys.stderr)
         return 1
 
     duration = max(entry["end"] for entry in entries)
     with_hours = duration >= 3600 * 1000
-    title = args.title or args.input.name
-    language_names = {"en": "英文", "zh": "中文", "all": "字幕原文"}
-    header = [
-        f"# {title}",
-        "",
+    header = [f"# {args.title or args.input.name}", ""]
+    if args.folder:
+        header.append(f"- 视频目录：{args.folder}")
+    header += [
         f"- 字幕来源：{args.source_name or args.input.name}",
-        f"- 语言：{language_names[lang]}",
+        f"- 字幕语言：{language_of(paragraphs)}",
         f"- 时长：{format_time(duration, True)}",
         "",
     ]

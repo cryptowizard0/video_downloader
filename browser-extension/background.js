@@ -3,10 +3,12 @@
 // polling the native host on an alarm (every 30 s) while any job is watched.
 
 import {
+  ARTICLE_MODES,
   MODE_LABELS,
   callHost,
   defaultMode,
   explainHostError,
+  getArticlePrefs,
   getKeepSubs,
   isDownloadable,
   startMessage,
@@ -44,10 +46,18 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
     return;
   }
   try {
-    // Follow the popup's "keep subtitle files" choice.
-    const { job } = await callHost(startMessage(url, defaultMode(url), await getKeepSubs()));
+    // Follow the popup's "keep subtitle files" and article choices.
+    const mode = defaultMode(url);
+    const prefs = await getArticlePrefs();
+    let summarize = prefs.summarize && ARTICLE_MODES.includes(mode);
+    if (summarize && !(await modelConfigured())) {
+      summarize = false;
+      notify("vd-no-model", "不生成文章", "还没有配置模型，这次只下载。请在插件的设置页配置模型。");
+    }
+    const options = { keepSubs: await getKeepSubs(), summarize, articleLang: prefs.articleLang };
+    const { job } = await callHost(startMessage(url, mode, options));
     await watchJob(job.id);
-    notify(`vd-start-${job.id}`, "开始下载", `${MODE_LABELS[job.mode]}：${url}`);
+    notify(`vd-start-${job.id}`, "开始下载", `${MODE_LABELS[job.mode]}${summarize ? " + 文章" : ""}：${url}`);
   } catch (error) {
     notify("vd-error", "无法开始下载", explainHostError(error));
   }
@@ -69,16 +79,32 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 
 chrome.notifications.onClicked.addListener(async (notificationId) => {
-  const match = notificationId.match(/^vd-done-(.+)$/);
+  const match = notificationId.match(/^vd-(done|article)-(.+)$/);
   if (match) {
+    const request = { type: "reveal", id: match[2] };
+    if (match[1] === "article") {
+      request.target = "article";
+    }
     try {
-      await callHost({ type: "reveal", id: match[1] });
+      await callHost(request);
     } catch {
       // The file may have been moved; nothing useful to show.
     }
   }
+  if (notificationId === "vd-no-model") {
+    chrome.runtime.openOptionsPage();
+  }
   chrome.notifications.clear(notificationId);
 });
+
+async function modelConfigured() {
+  try {
+    const { config } = await callHost({ type: "get_llm_config" });
+    return config.configured === true;
+  } catch {
+    return false;
+  }
+}
 
 async function watchJob(id) {
   const { watching = [] } = await chrome.storage.local.get("watching");
@@ -109,7 +135,7 @@ async function checkWatched() {
       continue;
     }
     if (job.status === "done") {
-      notify(`vd-done-${id}`, "下载完成（点击在访达中显示）", job.title || job.url);
+      notifyDone(job);
     } else if (job.status === "failed") {
       notify(`vd-failed-${id}`, "下载失败", `${job.title || job.url}\n${job.error || ""}`);
     } else if (job.status !== "cancelled") {
@@ -119,6 +145,18 @@ async function checkWatched() {
   await chrome.storage.local.set({ watching: stillRunning });
   if (!stillRunning.length) {
     await chrome.alarms.clear(POLL_ALARM);
+  }
+}
+
+function notifyDone(job) {
+  const name = job.title || job.url;
+  const article = job.article || {};
+  if (article.status === "done") {
+    notify(`vd-article-${job.id}`, "文章已生成（点击打开文章）", name);
+  } else if (article.status === "failed") {
+    notify(`vd-done-${job.id}`, "下载完成，文章生成失败", `${name}\n${article.error || ""}`);
+  } else {
+    notify(`vd-done-${job.id}`, "下载完成（点击在访达中显示）", name);
   }
 }
 

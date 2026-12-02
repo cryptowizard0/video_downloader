@@ -32,9 +32,13 @@ Since this project does not use a traditional task runner (like npm or make), ag
   ```bash
   skills/video-downloader/scripts/mux-video-subs.sh "$HOME/Downloads/video-downloader/<title>/<title>.mp4" "$HOME/Downloads/video-downloader/<title>/<title>.bilingual.zh-en.srt"
   ```
-- **Summarize Subtitles Into an Article** (writes `<title>.transcript.md`; the agent then writes `<title>.article.md` following `skills/video-downloader/references/article.md`):
+- **Tidy Subtitles for an Article** (agent path: timestamped text in a new temp folder, its path printed last; the agent writes `<video folder>/<title>.article.md` following `skills/video-downloader/references/article.md`, then deletes the temp folder):
   ```bash
-  skills/video-downloader/scripts/extract-transcript.sh "$HOME/Downloads/video-downloader/<title>"
+  skills/video-downloader/scripts/subtitle-text.sh "$HOME/Downloads/video-downloader/<title>"
+  ```
+- **Write an Article With the User's Model** (model path: tidies the subtitles, calls the OpenAI-compatible model configured in `llm.json` or `VIDEO_DOWNLOADER_LLM_*`, checks timestamps and quotes, prints the article path last; `--lang en` for English):
+  ```bash
+  skills/video-downloader/scripts/summarize.sh "$HOME/Downloads/video-downloader/<title>"
   ```
 - **Check Downloads**:
   ```bash
@@ -57,13 +61,15 @@ Since this project does not use a traditional task runner (like npm or make), ag
 ## 2. Code & Tooling Guidelines
 
 ### File Structure
-- `skills/video-downloader/`: The only real copy of the skill: `SKILL.md`, `scripts/`, `references/` (docs `SKILL.md` points to, such as the article structure in `article.md`), and the git-ignored `bin/` holding yt-dlp.
+- `skills/video-downloader/`: The only real copy of the skill: `SKILL.md`, `scripts/`, `references/` (docs `SKILL.md` points to; `article.md` is the article spec, written as a self-contained prompt because the model path sends it verbatim as the system prompt, so keep tool or file instructions out of it), and the git-ignored `bin/` holding yt-dlp.
+- `GLOSSARY.md`: The project's terms (字幕, 文章, 智能体路径, 模型路径). Use them in code and docs. `docs/adr/`: Why the model path is built the way it is (key storage, where the model is called).
 - `.claude/skills/video-downloader`, `.agents/skills/video-downloader`: Symlinks to `skills/video-downloader/`. Edit the real folder, never replace these links with copies.
 - `install.sh`: Installs missing ffmpeg/deno with Homebrew and fetches yt-dlp, then links the skill into user-level agent skill folders; `--browser` registers the Chrome native messaging host instead; `--deps` stops after the dependencies.
 - `packaging/`: Builds the double-click macOS release zip. `build-macos.sh <arm64|x86_64> [version]` bundles the project files with yt-dlp, ffmpeg/ffprobe (compiled from the official source by `build-ffmpeg.sh`: LGPL, no external libraries, only macOS system libraries linked), deno, and python-build-standalone, all pinned by SHA-256. `macos/*.command` are the install, uninstall, and update-yt-dlp scripts shipped in the zip. `.github/workflows/release.yml` builds both zips and attaches them when a release is published. When bumping a pinned tool, update its version and SHA-256 together.
 - `skills/video-downloader/runtime/`: Git-ignored; exists only in the release package and holds the bundled tools. `common.sh` and `native-host/host.sh` put `runtime/bin` first on PATH, so a package never needs Homebrew or the system Python.
-- `browser-extension/`: Chrome MV3 extension (popup, right-click menu, notifications). It never downloads itself; it sends `{type, url, mode}` requests to the native host.
-- `native-host/`: `host.sh` (sets PATH for Homebrew tools, Chrome gives a bare one) runs `host.py`, which starts each download as a detached worker calling the skill scripts with `VIDEO_DOWNLOADER_OUTPUT` set to its configured folder (default `~/Downloads/video-downloader`, the same as the scripts' default). Job state lives in `~/Library/Application Support/video-downloader/jobs/`. Keep the host's request types and URL validation strict; never pass extension-supplied options through to yt-dlp. The only option a start request carries is `keep_subs` (must be a JSON boolean; honored only in full mode), which the host turns into the script's own `--keep-subs` flag. The popup's "保留字幕文件" checkbox sets it and remembers it in `chrome.storage.local` (`keepSubs`), and the right-click menu follows it.
+- `browser-extension/`: Chrome MV3 extension (popup, right-click menu, notifications, and the model settings page `options.html`). It never downloads or calls a model itself; it sends requests to the native host.
+- `native-host/`: `host.sh` (sets PATH for Homebrew tools, Chrome gives a bare one) runs `host.py`, which starts each download as a detached worker calling the skill scripts with `VIDEO_DOWNLOADER_OUTPUT` set to its configured folder (default `~/Downloads/video-downloader`, the same as the scripts' default). Job state lives in `~/Library/Application Support/video-downloader/jobs/`. Keep the host's request types and URL validation strict; never pass extension-supplied options through to yt-dlp. The only option a start request carries is `keep_subs` (must be a JSON boolean; honored only in full mode), which the host turns into the script's own `--keep-subs` flag. The popup's "保留字幕文件" checkbox sets it and remembers it in `chrome.storage.local` (`keepSubs`), and the right-click menu follows it. A start request may also carry `summarize` (JSON boolean; honored only in full and subs mode) and `article_lang` (`zh` or `en`), set by the popup's "生成总结文章" checkbox and language menu (`summarize`, `articleLang`); the worker then runs `summarize.sh` after the download, keeps the job `running` with stage "生成文章", and records the outcome in `job.article`. A failed or cancelled article leaves the job `done`, because the video is fine; `{type: "summarize", id}` rewrites it.
+- Model settings (`base_url`, `model`, `api_key`, `max_tokens`, `max_chars`) live in `llm.json` in the host's state folder, mode 600, owned by `scripts/llm_article.py` (docs/adr/0001). The extension writes them through `set_llm_config` and reads them back only through `get_llm_config`, which shows the key's last 4 characters. The key is sent only to the configured `base_url`, which must be https (http only for localhost), and never goes into job files, logs, or error messages. The video's folder path stays local too: the model only receives the title, length, languages, link, and subtitle text.
 
 ### Style & Conventions
 1. **Shell Scripting**:
@@ -90,7 +96,7 @@ Since this project does not use a traditional task runner (like npm or make), ag
 - **Validation**: After subtitle download, verify that `.srt` files were created and inspect a short excerpt to confirm timestamps and language pairing.
 - **Validation**: After subtitle muxing, verify the output file exists and inspect streams with `ffprobe` to confirm a subtitle track is present.
 - **Validation**: For the default YouTube flow, only `*[subbed].mp4` remains (the original video and `.srt` files are deleted after muxing). Run `file` and `ffprobe` on it, and check the subtitle pairing from the embedded track: `ffmpeg -v quiet -i "<title>[subbed].mp4" -map 0:s:0 -f srt - | head -n 12`.
-- **Validation**: For a subtitle summary, the article is written by the agent itself, not a script or an external LLM API. Check `<title>.article.md` against the "写完检查" list in `references/article.md`: every key point and quote carries a timestamp found in `<title>.transcript.md`.
+- **Validation**: For an article on the agent path (the default when a user asks an agent for a summary), check `<title>.article.md` against the "写完检查" list in `references/article.md`: every key point and quote carries a timestamp found in the tidied subtitles. The video's folder should then hold only the video (or subtitles) and the article. On the model path, `summarize.sh` runs the same checks and prints failures as lines starting with "警告：".
 
 ### Subagent Selection
 - **Librarian**: Use for looking up `yt-dlp` documentation, supported sites, or specific extractor arguments.

@@ -95,8 +95,25 @@ button.link {
   cursor: pointer;
 }
 
-.option[hidden] {
+.option[hidden],
+.option-row[hidden] {
   display: none;
+}
+
+.option-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.option-row .option {
+  margin-top: 0;
+}
+
+.option-row select {
+  font: inherit;
+  font-size: 12px;
 }
 
 .option input {
@@ -154,6 +171,21 @@ button.link {
 .job.failed .job-meta,
 .job-error {
   color: var(--danger);
+}
+
+.job-article {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.job-article.failed {
+  color: var(--danger);
+}
+
+.job-warning {
+  font-size: 12px;
+  color: #b45309;
+  word-break: break-word;
 }
 
 .job-error {

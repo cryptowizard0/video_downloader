@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>Video Downloader · 模型设置</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <h1>模型设置</h1>
+    <p class="hint">
+      下载时勾选「生成总结文章」，本机程序会用这里配置的模型把视频字幕写成一篇文章，存在视频所在的文件夹里。
+      支持 OpenAI 兼容接口（/chat/completions）。
+    </p>
+    <p class="notice">字幕内容会发送到下面填写的服务。</p>
+
+    <form id="form">
+      <label>
+        服务商
+        <select id="provider"></select>
+      </label>
+      <label>
+        接口地址
+        <input id="base-url" type="url" placeholder="https://api.example.com/v1" required />
+      </label>
+      <label>
+        密钥（API Key）
+        <input id="api-key" type="password" autocomplete="off" spellcheck="false" />
+        <span id="key-state" class="hint"></span>
+      </label>
+      <label>
+        模型
+        <span class="row">
+          <input id="model" list="models" placeholder="例如 deepseek-chat" required />
+          <button id="fetch-models" type="button">获取模型列表</button>
+        </span>
+        <datalist id="models"></datalist>
+      </label>
+
+      <details>
+        <summary>高级选项</summary>
+        <label>
+          输出上限 max_tokens
+          <input id="max-tokens" type="number" min="256" step="256" />
+          <span class="hint">文章被截断时调大；不能超过模型自己的输出上限。</span>
+        </label>
+        <label>
+          单次字幕长度上限（字符）
+          <input id="max-chars" type="number" min="5000" step="5000" />
+          <span class="hint">字幕超过这个长度时先分段做笔记，再合成文章。模型上下文较小时调小。</span>
+        </label>
+      </details>
+
+      <div class="buttons">
+        <button id="save" class="primary" type="submit">保存</button>
+        <button id="test" type="button">测试连接</button>
+      </div>
+      <p id="status" class="status" role="status"></p>
+    </form>
+
+    <script type="module" src="options.js"></script>
+  </body>
+</html>
