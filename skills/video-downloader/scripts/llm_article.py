@@ -396,6 +396,47 @@ def normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+WORD_RE = re.compile(r"[a-z0-9]+|[\u3400-\u9fff]")
+
+
+FILLERS = {"um", "umm", "uh", "er", "erm", "ah", "hmm", "mm"}
+
+
+def words(text: str) -> list[str]:
+    """Lowercase words without punctuation or spoken fillers (um, uh, "you know");
+    each Chinese character counts as a word."""
+    found = [word for word in WORD_RE.findall(normalize(text).lower().replace("'", "")) if word not in FILLERS]
+    kept: list[str] = []
+    for word in found:
+        if word == "know" and kept and kept[-1] == "you":
+            kept.pop()
+        else:
+            kept.append(word)
+    return kept
+
+
+def quote_in_source(quote: list[str], source: list[str], positions: dict[str, list[int]]) -> bool:
+    """Whether the quote's words appear in order in the subtitles. A few subtitle words
+    may be missing from the quote, because models drop fillers (um, like), stutters,
+    and false starts: up to a fifth of the quote's length, at least 2."""
+    if not quote:
+        return True
+    budget = max(2, len(quote) // 5)
+    for start in positions.get(quote[0], ()):
+        pos, skipped, matched = start + 1, 0, True
+        for word in quote[1:]:
+            while pos < len(source) and source[pos] != word and skipped <= budget:
+                pos += 1
+                skipped += 1
+            if pos >= len(source) or skipped > budget:
+                matched = False
+                break
+            pos += 1
+        if matched:
+            return True
+    return False
+
+
 def check_article(article: str, lang: str, paragraphs: list[tuple[str, str]]) -> list[str]:
     warnings = []
     headings = set(re.findall(r"^##\s+(.+?)\s*$", article, re.M))
@@ -409,7 +450,10 @@ def check_article(article: str, lang: str, paragraphs: list[tuple[str, str]]) ->
     if unknown:
         warnings.append("这些时间戳在字幕里找不到：" + "、".join(unknown))
 
-    source = normalize(" ".join(text for _, text in paragraphs))
+    source = words(" ".join(text for _, text in paragraphs))
+    positions: dict[str, list[int]] = {}
+    for index, word in enumerate(source):
+        positions.setdefault(word, []).append(index)
     bad_quotes = []
     for line in article.splitlines():
         # Originals are in straight quotes; translations are not checked.
@@ -418,7 +462,7 @@ def check_article(article: str, lang: str, paragraphs: list[tuple[str, str]]) ->
             continue
         quote = match.group(1)
         parts = [part for part in re.split(r"\.\.\.|…", quote) if part.strip()]
-        if not all(normalize(part) in source for part in parts):
+        if not all(quote_in_source(words(part), source, positions) for part in parts):
             bad_quotes.append(quote if len(quote) <= 40 else quote[:39] + "…")
     if bad_quotes:
         warnings.append("这些摘录和字幕原文对不上：" + "；".join(bad_quotes))
