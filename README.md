@@ -1,6 +1,6 @@
 # video_downloader
 
-基于 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 的视频下载工具，支持 YouTube、Bilibili、Twitter/X 等 1700+ 网站。提供 Chrome 插件、Agent Skill（Claude Code / Codex 等）和命令行脚本三种使用方式；下载 YouTube 时默认同时获取中英双语字幕并内嵌为 QuickTime 可播的 `<标题>[subbed].mp4`，所有文件默认保存至 `~/Downloads/video-downloader/`。
+基于 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 的视频下载工具，支持 YouTube、Bilibili、Twitter/X 等 1700+ 网站。提供 Chrome 插件、Agent Skill（Claude Code / Codex 等）和命令行脚本三种使用方式；下载 YouTube 时默认同时获取中英双语字幕并内嵌为 QuickTime 可播的 `<标题>[subbed].mp4`，还能让 Agent 把视频字幕总结成一篇文章（全文总结、关键要点、重点摘录、深度分析）。所有文件默认保存至 `~/Downloads/video-downloader/`。
 
 ## 使用方法
 
@@ -44,6 +44,13 @@
 - 「总结这个视频，写成一篇文章」→ 把字幕整理成带时间戳的文字稿（`<标题>.transcript.md`），再生成包含全文总结、关键要点、重点摘录和深度分析的 `<标题>.article.md`
 - 「只要这个视频的音频，转成 mp3」→ 仅提取音频（`<标题>.mp3`）
 
+**字幕总结成文章**
+
+文章由你正在用的 Agent 自己写，不需要另配大模型 API Key，Chrome 插件里没有这个功能。对已下载的视频说「总结一下 `<标题>` 这个视频」，或直接给 YouTube 链接，Agent 会在视频目录里生成两个文件：
+
+- `<标题>.transcript.md`：带 `[mm:ss]` 时间戳的文字稿。默认流程删掉 `.srt` 后，会从 `[subbed].mp4` 的内嵌字幕轨里读；中英双语字幕默认取英文原文（中文是 YouTube 机翻），中文视频让 Agent 用中文字幕即可
+- `<标题>.article.md`：中文文章，依次是全文总结、关键要点（每条带时间戳）、重点摘录（原话 + 译文）、深度分析（核心逻辑、背景、局限与反方观点、可行动的启发）。结构定义在 [`skills/video-downloader/references/article.md`](skills/video-downloader/references/article.md)
+
 **命令行脚本**
 
 ```bash
@@ -74,6 +81,7 @@ skills/video-downloader/scripts/extract-transcript.sh "$HOME/Downloads/video-dow
 | YouTube 下载报错或提示版本过旧 | Release 用户双击 `Update yt-dlp.command`；源码用户运行 `skills/video-downloader/scripts/update-yt-dlp.sh` |
 | 提示 "Sign in to confirm you're not a bot" | 命令行加上 `--cookies-from-browser chrome`（插件和 Skill 默认已带） |
 | 插件提示「找不到本机程序」 | Release 用户重新运行 `Install.command`；源码用户重新运行 `./install.sh --browser` |
+| 总结视频时提示没有字幕 | 视频本身没有字幕（包括自动字幕）时无法总结；YouTube 视频可先用「只下载字幕」确认有哪些字幕轨 |
 | Agent 找不到该 skill | 跨项目使用需先运行 `./install.sh`，并新开会话 |
 
 ## 许可证
