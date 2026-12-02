@@ -25,90 +25,133 @@ const STATUS_TEXT = {
 
 const $ = (id) => document.getElementById(id);
 let currentUrl = "";
+let modes = [];
+let selectedMode = "";
+let hostReady = false;
 let modelConfigured = false;
+let summarizeChoice = false;
 
 init();
 
 async function init() {
-  // activeTab lets us read the URL of the tab the popup was opened on.
+  // activeTab lets us read the URL, title, and icon of the tab the popup was opened on.
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   currentUrl = tab?.url || "";
   $("keep-subs").checked = await getKeepSubs();
   $("keep-subs").addEventListener("change", (event) => setKeepSubs(event.target.checked));
   const prefs = await getArticlePrefs();
-  $("summarize").checked = prefs.summarize;
+  summarizeChoice = prefs.summarize;
   $("article-lang").value = prefs.articleLang;
-  $("summarize").addEventListener("change", (event) => setArticlePrefs({ summarize: event.target.checked }));
+  $("summarize").addEventListener("change", (event) => {
+    summarizeChoice = event.target.checked;
+    setArticlePrefs({ summarize: summarizeChoice });
+  });
   $("article-lang").addEventListener("change", (event) => setArticlePrefs({ articleLang: event.target.value }));
   $("open-settings").addEventListener("click", () => openSettings().catch(showHostError));
-  renderPage();
-
+  $("download").addEventListener("click", () =>
+    start(currentUrl, selectedMode, downloadOptions(), $("download")),
+  );
   $("open-folder").addEventListener("click", () => {
     callHost({ type: "open_folder" }).catch(showHostError);
   });
+  renderPage(tab);
 
   try {
     await callHost({ type: "ping" });
   } catch (error) {
     showHostError(error);
-    $("actions").querySelectorAll("button").forEach((button) => (button.disabled = true));
     return;
   }
+  hostReady = true;
   try {
     const { config } = await callHost({ type: "get_llm_config" });
     modelConfigured = config.configured === true;
   } catch {
     modelConfigured = false;
   }
-  renderArticleOption();
+  renderOptions();
   await refresh();
   setInterval(refresh, 1000);
 }
 
-// Without a model the checkbox can't do anything, so it is disabled with a hint;
-// the saved choice is kept for when a model is configured.
-function renderArticleOption() {
-  $("summarize").disabled = !modelConfigured;
-  $("article-lang").disabled = !modelConfigured;
-  $("article-hint").hidden = modelConfigured || $("article-option").hidden;
+function renderPage(tab) {
+  const youtube = isYouTubeVideo(currentUrl);
+  let host = "";
+  try {
+    host = new URL(currentUrl).hostname.replace(/^www\./, "");
+  } catch {
+    // Not a URL we can read; the title line says so below.
+  }
+  const title = (tab?.title || "").replace(/ - YouTube$/, "");
+  $("page-title").textContent = title || host || "读不到当前页面";
+  $("page-title").title = title;
+  $("page-url").textContent = currentUrl ? currentUrl.replace(/^https?:\/\/(www\.)?/, "") : "";
+  $("page-url").title = currentUrl;
+  if (isDownloadable(currentUrl) && tab?.favIconUrl?.startsWith("https://")) {
+    const icon = document.createElement("img");
+    icon.src = tab.favIconUrl;
+    icon.alt = "";
+    icon.addEventListener("error", () => icon.remove());
+    $("page-icon").replaceChildren(icon);
+  }
+
+  if (!isDownloadable(currentUrl)) {
+    modes = [];
+    $("page-hint").textContent = "当前页面不是网页，打开视频页面后再点。";
+  } else if (youtube) {
+    modes = ["full", "video", "subs"];
+    $("page-hint").textContent = "";
+  } else {
+    modes = ["video"];
+    $("page-hint").textContent = "支持 Bilibili、Twitter/X、Vimeo 等 1700+ 网站。";
+  }
+  selectedMode = modes[0] || "";
+
+  // One mode needs no choice, so the segmented control only shows on YouTube.
+  const segmented = $("modes");
+  segmented.replaceChildren(
+    ...modes.map((mode) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.role = "radio";
+      button.dataset.mode = mode;
+      button.textContent = MODE_LABELS[mode];
+      button.addEventListener("click", () => {
+        selectedMode = mode;
+        renderOptions();
+      });
+      return button;
+    }),
+  );
+  segmented.hidden = modes.length < 2;
+  renderOptions();
 }
 
-function articleOptions() {
+// The download button and the options follow the selected mode: only the full flow
+// deletes the .srt files, and only the modes with subtitles can become an article.
+function renderOptions() {
+  for (const button of $("modes").children) {
+    button.setAttribute("aria-checked", String(button.dataset.mode === selectedMode));
+    button.disabled = !hostReady;
+  }
+  $("download").disabled = !hostReady || !selectedMode;
+  $("download").querySelector("span").textContent = modes.length === 1 ? "下载视频" : "下载";
+  $("keep-subs-option").hidden = selectedMode !== "full";
+  $("article-option").hidden = !ARTICLE_MODES.includes(selectedMode);
+  // Without a model the switch can't do anything, so it shows off and disabled with
+  // a hint; the saved choice is kept for when a model is configured.
+  $("summarize").checked = modelConfigured && summarizeChoice;
+  $("summarize").disabled = !modelConfigured;
+  $("article-lang").disabled = !modelConfigured;
+  $("article-hint").hidden = modelConfigured || !hostReady;
+}
+
+function downloadOptions() {
   return {
     keepSubs: $("keep-subs").checked,
     summarize: modelConfigured && $("summarize").checked,
     articleLang: $("article-lang").value,
   };
-}
-
-function renderPage() {
-  $("page-url").textContent = currentUrl || "（读不到当前页面地址）";
-  $("page-url").title = currentUrl;
-  const actions = $("actions");
-  actions.replaceChildren();
-
-  if (!isDownloadable(currentUrl)) {
-    $("page-hint").textContent = "当前页面不是网页，打开视频页面后再点。";
-    return;
-  }
-  const youtube = isYouTubeVideo(currentUrl);
-  const modes = youtube ? ["full", "video", "subs"] : ["video"];
-  modes.forEach((mode, index) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = MODE_LABELS[mode];
-    button.className = index === 0 ? "primary" : "";
-    button.addEventListener("click", () => start(currentUrl, mode, articleOptions(), button));
-    actions.append(button);
-  });
-  // Only the full flow deletes the .srt files, so only it needs the choice.
-  $("keep-subs-option").hidden = !youtube;
-  // Only the YouTube modes download subtitles to write an article from.
-  $("article-option").hidden = !youtube;
-  renderArticleOption();
-  $("page-hint").textContent = youtube
-    ? "默认下载视频，并内嵌中英双语字幕。"
-    : "支持 Bilibili、Twitter/X、Vimeo 等 1700+ 网站。";
 }
 
 async function start(url, mode, options, button) {
@@ -146,52 +189,57 @@ function renderJob(job) {
   const item = document.createElement("li");
   item.className = `job ${job.status}`;
 
+  const dot = document.createElement("span");
+  dot.className = "job-dot";
+  dot.title = STATUS_TEXT[job.status] || job.status;
+
+  const main = document.createElement("div");
+  main.className = "job-main";
   const title = document.createElement("div");
   title.className = "job-title";
   title.textContent = job.title || job.url;
   title.title = job.url;
+  main.append(title);
 
-  const meta = document.createElement("div");
-  meta.className = "job-meta";
   const mode = `${MODE_LABELS[job.mode] || job.mode}${job.keep_subs ? "（保留字幕）" : ""}${job.summarize ? " + 文章" : ""}`;
-  let text = `${mode} · ${running ? job.stage || STATUS_TEXT[job.status] : STATUS_TEXT[job.status]}`;
-  if (running && job.percent != null) {
-    text += ` ${job.percent.toFixed(1)}%`;
-  }
-  meta.textContent = text;
-  item.append(title, meta);
-
-  if (running && job.percent != null) {
-    const bar = document.createElement("progress");
-    bar.max = 100;
-    bar.value = job.percent;
-    item.append(bar);
-  }
-  if (job.status === "done" && job.article) {
-    item.append(...renderArticle(job.article));
-  }
   if (job.status === "failed" && job.error) {
     const error = document.createElement("div");
     error.className = "job-error";
     error.textContent = job.error;
     error.title = job.error;
-    item.append(error);
+    main.append(error);
+  } else {
+    const meta = document.createElement("div");
+    meta.className = "job-meta";
+    meta.title = mode;
+    meta.textContent = running ? runningText(job) : `${mode} · ${STATUS_TEXT[job.status]}`;
+    main.append(meta);
+  }
+  if (running && job.percent != null) {
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    const fill = document.createElement("div");
+    fill.style.width = `${Math.min(100, Math.max(0, job.percent))}%`;
+    bar.append(fill);
+    main.append(bar);
+  }
+  if (job.status === "done" && job.article) {
+    main.append(...renderArticle(job.article));
   }
 
   const actions = document.createElement("div");
   actions.className = "job-actions";
+  if (running) {
+    actions.append(iconButton("i-x", "取消", () => callHost({ type: "cancel", id: job.id }).then(refresh)));
+  }
   if (job.status === "done") {
-    actions.append(linkButton("在访达中显示", () => callHost({ type: "reveal", id: job.id })));
     const article = job.article?.status;
     if (article === "done") {
-      actions.append(linkButton("打开文章", () => callHost({ type: "reveal", id: job.id, target: "article" })));
+      actions.append(iconButton("i-doc", "打开文章", () => callHost({ type: "reveal", id: job.id, target: "article" })));
+    } else if (ARTICLE_MODES.includes(job.mode) && modelConfigured) {
+      actions.append(iconButton("i-sparkle", article ? "重试总结" : "生成文章", () => summarize(job.id)));
     }
-    if (ARTICLE_MODES.includes(job.mode) && modelConfigured && article !== "done") {
-      actions.append(linkButton(article ? "重试总结" : "生成文章", () => summarize(job.id)));
-    }
-  }
-  if (running) {
-    actions.append(linkButton("取消", () => callHost({ type: "cancel", id: job.id }).then(refresh)));
+    actions.append(iconButton("i-find", "在访达中显示", () => callHost({ type: "reveal", id: job.id })));
   }
   if (job.status === "failed" || job.status === "cancelled") {
     const options = {
@@ -199,10 +247,19 @@ function renderJob(job) {
       summarize: modelConfigured && job.summarize === true,
       articleLang: job.article_lang,
     };
-    actions.append(linkButton("重试", () => start(job.url, job.mode, options)));
+    actions.append(iconButton("i-retry", "重试", () => start(job.url, job.mode, options)));
   }
-  item.append(actions);
+
+  item.append(dot, main, actions);
   return item;
+}
+
+function runningText(job) {
+  let text = job.stage || STATUS_TEXT[job.status];
+  if (job.percent != null) {
+    text += ` · ${job.percent.toFixed(1)}%`;
+  }
+  return text;
 }
 
 function renderArticle(article) {
@@ -211,7 +268,8 @@ function renderArticle(article) {
   const nodes = [line];
   if (article.status === "done") {
     const tokens = (n) => Number(n || 0).toLocaleString();
-    line.textContent = `文章已生成 · 用量：输入 ${tokens(article.input_tokens)} / 输出 ${tokens(article.output_tokens)} tokens`;
+    line.textContent = `文章已生成 · 输入 ${tokens(article.input_tokens)} / 输出 ${tokens(article.output_tokens)} tokens`;
+    line.classList.add("job-meta");
     for (const warning of article.warnings || []) {
       const node = document.createElement("div");
       node.className = "job-warning";
@@ -223,6 +281,7 @@ function renderArticle(article) {
     line.title = article.error || "";
   } else if (article.status === "cancelled") {
     line.textContent = "文章已取消";
+    line.classList.add("job-meta");
   }
   return nodes;
 }
@@ -234,11 +293,17 @@ async function summarize(id) {
   await refresh();
 }
 
-function linkButton(label, onClick) {
+function iconButton(icon, label, onClick) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "link";
-  button.textContent = label;
+  button.className = "icon";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `#${icon}`);
+  svg.append(use);
+  button.append(svg);
   button.addEventListener("click", () => {
     Promise.resolve(onClick()).catch(showHostError);
   });

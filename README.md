@@ -12,7 +12,7 @@
 2. 双击解压并运行 `Install.command`（若系统提示无法验证开发者，在「系统设置 → 隐私与安全性」中点「仍要打开」；macOS 14 及更早版本右键点「打开」）。
 3. 在自动打开的 Chrome 扩展程序页（`chrome://extensions`）开启右上角「开发者模式」，将访达中选中的 `browser-extension` 文件夹拖入页面，固定图标到工具栏即可。
 
-在视频页面点击插件图标，或右键选择「用 Video Downloader 下载」（支持「视频 + 双语字幕」「只要视频」「只要字幕」）。勾选弹窗里的「保留字幕文件」后，「视频 + 双语字幕」会在 `[subbed].mp4` 旁保留英文、中文和双语 `.srt`；勾选「生成总结文章」（需先配置模型，见下文[字幕写成文章](#字幕写成文章)），下载完会接着生成文章。这些选择都会被记住，右键菜单也按它们来。首次下载 YouTube 时如弹出钥匙串提示访问「Chrome Safe Storage」，点击「始终允许」。
+在视频页面点击插件图标，选好「视频 + 双语字幕」「只要视频」或「只要字幕」后点「下载」；也可以右键选择「用 Video Downloader 下载」。打开弹窗里的「保留字幕文件」开关后，「视频 + 双语字幕」会在 `[subbed].mp4` 旁保留英文、中文和双语 `.srt`；打开「生成总结文章」开关（需先配置模型，见下文[字幕写成文章](#字幕写成文章)），下载完会接着生成文章。这些选择都会被记住，右键菜单也按它们来。首次下载 YouTube 时如弹出钥匙串提示访问「Chrome Safe Storage」，点击「始终允许」。
 
 - **更新 yt-dlp**：双击 `~/Applications/Video Downloader/Update yt-dlp.command`
 - **卸载**：双击 `~/Applications/Video Downloader/Uninstall.command`，并在 Chrome 扩展页移除插件
@@ -77,8 +77,8 @@ skills/video-downloader/scripts/summarize.sh "$HOME/Downloads/video-downloader/<
 
 **用自己配置的模型写（插件 / 命令行）**：支持任何 OpenAI 兼容接口（OpenAI、DeepSeek、通义千问、Kimi、OpenRouter、Anthropic 兼容接口、本地 Ollama 等）。
 
-1. 右键插件图标 →「选项」（或弹窗里的「模型设置」），选服务商，填密钥，点「获取模型列表」选模型，再点「测试连接」。字幕内容会发送到你填写的服务。
-2. 在 YouTube 视频页勾选「生成总结文章」并选语言，然后点「视频 + 双语字幕」或「只要字幕」。下载完会接着生成文章，任务里显示用了多少 tokens；点「打开文章」查看。生成失败或取消时视频照常保留，可以点「重试总结」。
+1. 右键插件图标 →「选项」（或点弹窗右上角的齿轮），选服务商，填密钥，点「获取模型列表」选模型，再点「测试连接」。字幕内容会发送到你填写的服务。
+2. 在 YouTube 视频页选「视频 + 双语字幕」或「只要字幕」，打开「生成总结文章」开关并选语言，然后点「下载」。下载完会接着生成文章，任务里显示用了多少 tokens；点任务右边的文章图标查看。生成失败或取消时视频照常保留，可以点星形图标重试总结。
 3. 本机程序会核对文章：时间戳或引用的原话在字幕里找不到时，任务里会显示警告。
 
 设置存在 `~/Library/Application Support/video-downloader/llm.json`，只有你自己能读写，插件只能看到密钥末 4 位。命令行也可以用环境变量 `VIDEO_DOWNLOADER_LLM_BASE_URL`、`VIDEO_DOWNLOADER_LLM_API_KEY`、`VIDEO_DOWNLOADER_LLM_MODEL` 临时覆盖。以前下载的视频用 `summarize.sh <视频目录>` 生成文章。「只要视频」和其他网站的下载不带字幕，暂不支持生成文章。
