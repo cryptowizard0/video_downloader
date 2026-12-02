@@ -1,6 +1,6 @@
 # video_downloader
 
-基于 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 的视频下载工具，支持 YouTube、Bilibili、Twitter/X 等 1700+ 网站。提供 Chrome 插件、Agent Skill（Claude Code / Codex 等）和命令行脚本三种使用方式；下载 YouTube 时默认同时获取中英双语字幕并内嵌为 QuickTime 可播的 `<标题>[subbed].mp4`，还能让 Agent 把视频字幕总结成一篇文章（全文总结、关键要点、重点摘录、深度分析）。所有文件默认保存至 `~/Downloads/video-downloader/`。
+基于 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 的视频下载工具，支持 YouTube、Bilibili、Twitter/X 等 1700+ 网站。提供 Chrome 插件、Agent Skill（Claude Code / Codex 等）和命令行脚本三种使用方式；下载 YouTube 时默认同时获取中英双语字幕并内嵌为 QuickTime 可播的 `<标题>[subbed].mp4`，还能把视频字幕写成一篇文章（全文总结、关键要点、重点摘录、深度分析），可以用 Agent 写，也可以在插件里用你自己配置的大模型写。所有文件默认保存至 `~/Downloads/video-downloader/`。
 
 ## 使用方法
 
@@ -12,7 +12,7 @@
 2. 双击解压并运行 `Install.command`（若系统提示无法验证开发者，在「系统设置 → 隐私与安全性」中点「仍要打开」；macOS 14 及更早版本右键点「打开」）。
 3. 在自动打开的 Chrome 扩展程序页（`chrome://extensions`）开启右上角「开发者模式」，将访达中选中的 `browser-extension` 文件夹拖入页面，固定图标到工具栏即可。
 
-在视频页面点击插件图标，或右键选择「用 Video Downloader 下载」（支持「视频 + 双语字幕」「只要视频」「只要字幕」）。勾选弹窗里的「保留字幕文件」后，「视频 + 双语字幕」会在 `[subbed].mp4` 旁保留英文、中文和双语 `.srt`，方便做自动总结；这个选择会被记住，右键菜单也按它来。首次下载 YouTube 时如弹出钥匙串提示访问「Chrome Safe Storage」，点击「始终允许」。
+在视频页面点击插件图标，或右键选择「用 Video Downloader 下载」（支持「视频 + 双语字幕」「只要视频」「只要字幕」）。勾选弹窗里的「保留字幕文件」后，「视频 + 双语字幕」会在 `[subbed].mp4` 旁保留英文、中文和双语 `.srt`；勾选「生成总结文章」（需先配置模型，见下文[字幕写成文章](#字幕写成文章)），下载完会接着生成文章。这些选择都会被记住，右键菜单也按它们来。首次下载 YouTube 时如弹出钥匙串提示访问「Chrome Safe Storage」，点击「始终允许」。
 
 - **更新 yt-dlp**：双击 `~/Applications/Video Downloader/Update yt-dlp.command`
 - **卸载**：双击 `~/Applications/Video Downloader/Uninstall.command`，并在 Chrome 扩展页移除插件
@@ -41,15 +41,8 @@
 - 「下载这个视频，只要原视频，不要字幕」→ 仅下载视频（`<标题>.mp4`）
 - 「只下载这个视频的中英字幕」→ 仅下载英文、中文及双语 `.srt`
 - 「下载这个视频，字幕文件也保留」→ 输出 `[subbed].mp4` 并保留 `.srt`
-- 「总结这个视频，写成一篇文章」→ 把字幕整理成带时间戳的文字稿（`<标题>.transcript.md`），再生成包含全文总结、关键要点、重点摘录和深度分析的 `<标题>.article.md`
+- 「总结这个视频，写成一篇文章」→ Agent 读字幕后自己写，生成 `<标题>.article.md`（见下文[字幕写成文章](#字幕写成文章)）
 - 「只要这个视频的音频，转成 mp3」→ 仅提取音频（`<标题>.mp3`）
-
-**字幕总结成文章**
-
-文章由你正在用的 Agent 自己写，不需要另配大模型 API Key，Chrome 插件里没有这个功能。对已下载的视频说「总结一下 `<标题>` 这个视频」，或直接给 YouTube 链接，Agent 会在视频目录里生成两个文件：
-
-- `<标题>.transcript.md`：带 `[mm:ss]` 时间戳的文字稿。默认流程删掉 `.srt` 后，会从 `[subbed].mp4` 的内嵌字幕轨里读；中英双语字幕默认取英文原文（中文是 YouTube 机翻），中文视频让 Agent 用中文字幕即可
-- `<标题>.article.md`：中文文章，依次是全文总结、关键要点（每条带时间戳）、重点摘录（原话 + 译文）、深度分析（核心逻辑、背景、局限与反方观点、可行动的启发）。结构定义在 [`skills/video-downloader/references/article.md`](skills/video-downloader/references/article.md)
 
 **命令行脚本**
 
@@ -68,11 +61,27 @@ skills/video-downloader/scripts/download-youtube-subs.sh --cookies-from-browser 
 skills/video-downloader/scripts/mux-video-subs.sh "<视频.mp4>" "<字幕.srt>"
 skills/video-downloader/scripts/update-yt-dlp.sh
 
-# 把字幕整理成带时间戳的文字稿（参数可以是视频目录、字幕文件、视频文件或 YouTube 链接），交给 Agent 写成文章
-skills/video-downloader/scripts/extract-transcript.sh "$HOME/Downloads/video-downloader/<标题>"
+# 用你配置的模型把字幕写成文章（参数可以是视频目录、字幕文件、视频文件或 YouTube 链接；--lang en 写英文）
+skills/video-downloader/scripts/summarize.sh "$HOME/Downloads/video-downloader/<标题>"
 ```
 
 可通过环境变量 `VIDEO_DOWNLOADER_OUTPUT` 修改下载目录，`YT_DLP` 指定 `yt-dlp` 路径。
+
+## 字幕写成文章
+
+把一个视频的字幕写成一篇文章，存为视频目录里的 `<标题>.article.md`，依次是：全文总结、关键要点（每条带时间戳）、重点摘录（原话，语言不同时附译文）、深度分析（核心逻辑、背景、局限与反方观点、可行动的启发）。文章可以写简体中文或英文。结构定义在 [`skills/video-downloader/references/article.md`](skills/video-downloader/references/article.md)，两种写法共用它。
+
+视频目录里最终只多一篇文章：字幕会先整理成带 `[mm:ss]` 时间戳的文字（中英双语字幕默认取英文原文，因为中文是 YouTube 机翻），用完即删。默认流程删掉 `.srt` 后，会从 `[subbed].mp4` 的内嵌字幕轨里读。
+
+**用 Agent 写**：对 Agent 说「总结一下 `<标题>` 这个视频」或直接给 YouTube 链接，Agent 自己读字幕、写文章，不需要配置模型。英文对话写英文文章，中文对话写中文。
+
+**用自己配置的模型写（插件 / 命令行）**：支持任何 OpenAI 兼容接口（OpenAI、DeepSeek、通义千问、Kimi、OpenRouter、Anthropic 兼容接口、本地 Ollama 等）。
+
+1. 右键插件图标 →「选项」（或弹窗里的「模型设置」），选服务商，填密钥，点「获取模型列表」选模型，再点「测试连接」。字幕内容会发送到你填写的服务。
+2. 在 YouTube 视频页勾选「生成总结文章」并选语言，然后点「视频 + 双语字幕」或「只要字幕」。下载完会接着生成文章，任务里显示用了多少 tokens；点「打开文章」查看。生成失败或取消时视频照常保留，可以点「重试总结」。
+3. 本机程序会核对文章：时间戳或引用的原话在字幕里找不到时，任务里会显示警告。
+
+设置存在 `~/Library/Application Support/video-downloader/llm.json`，只有你自己能读写，插件只能看到密钥末 4 位。命令行也可以用环境变量 `VIDEO_DOWNLOADER_LLM_BASE_URL`、`VIDEO_DOWNLOADER_LLM_API_KEY`、`VIDEO_DOWNLOADER_LLM_MODEL` 临时覆盖。以前下载的视频用 `summarize.sh <视频目录>` 生成文章。「只要视频」和其他网站的下载不带字幕，暂不支持生成文章。
 
 ## 常见问题
 
@@ -81,7 +90,13 @@ skills/video-downloader/scripts/extract-transcript.sh "$HOME/Downloads/video-dow
 | YouTube 下载报错或提示版本过旧 | Release 用户双击 `Update yt-dlp.command`；源码用户运行 `skills/video-downloader/scripts/update-yt-dlp.sh` |
 | 提示 "Sign in to confirm you're not a bot" | 命令行加上 `--cookies-from-browser chrome`（插件和 Skill 默认已带） |
 | 插件提示「找不到本机程序」 | Release 用户重新运行 `Install.command`；源码用户重新运行 `./install.sh --browser` |
-| 总结视频时提示没有字幕 | 视频本身没有字幕（包括自动字幕）时无法总结；YouTube 视频可先用「只下载字幕」确认有哪些字幕轨 |
+| 生成文章时提示没有字幕 | 视频本身没有字幕（包括自动字幕）时写不了文章；YouTube 视频可先用「只下载字幕」确认有哪些字幕轨 |
+| 文章生成失败：密钥无效（401/403） | 在模型设置里重新填密钥，点「测试连接」确认 |
+| 文章生成失败：接口地址或模型名不对（404） | 接口地址通常以 `/v1` 结尾；点「获取模型列表」选一个存在的模型 |
+| 文章生成失败：请求太频繁或额度用完（429） | 稍后点「重试总结」，或检查服务商账户余额 |
+| 文章写到一半被截断 | 在模型设置的「高级选项」里调大 max_tokens，或换输出上限更高的模型 |
+| 视频很长，模型报上下文超长 | 在「高级选项」里调小「单次字幕长度上限」，长字幕会先分段做笔记再合成文章 |
+| 任务里显示「时间戳 / 摘录对不上」 | 模型编造或改写了内容，打开文章核对，或点「重试总结」重新生成 |
 | Agent 找不到该 skill | 跨项目使用需先运行 `./install.sh`，并新开会话 |
 
 ## 许可证

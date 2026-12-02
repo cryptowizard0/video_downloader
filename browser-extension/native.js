@@ -64,11 +64,39 @@ export function setKeepSubs(value) {
   return chrome.storage.local.set({ keepSubs: value === true });
 }
 
-// The start request for the native host; keep_subs only applies to the full flow.
-export function startMessage(url, mode, keepSubs) {
+// Modes whose downloads have subtitles, so the host can write an article from them.
+export const ARTICLE_MODES = ["full", "subs"];
+
+export const ARTICLE_LANG_LABELS = { zh: "中文", en: "English" };
+
+// Whether downloads also get an article, and in which language. The popup sets
+// them, and the right-click menu follows them.
+export async function getArticlePrefs() {
+  const { summarize = false, articleLang = "zh" } = await chrome.storage.local.get(["summarize", "articleLang"]);
+  return { summarize: summarize === true, articleLang: articleLang === "en" ? "en" : "zh" };
+}
+
+export function setArticlePrefs(prefs) {
+  const values = {};
+  if (typeof prefs.summarize === "boolean") {
+    values.summarize = prefs.summarize;
+  }
+  if (prefs.articleLang === "zh" || prefs.articleLang === "en") {
+    values.articleLang = prefs.articleLang;
+  }
+  return chrome.storage.local.set(values);
+}
+
+// The start request for the native host. keep_subs only applies to the full
+// flow; an article only to the modes that download subtitles.
+export function startMessage(url, mode, { keepSubs = false, summarize = false, articleLang = "zh" } = {}) {
   const message = { type: "start", url, mode };
   if (mode === "full" && keepSubs === true) {
     message.keep_subs = true;
+  }
+  if (ARTICLE_MODES.includes(mode) && summarize === true) {
+    message.summarize = true;
+    message.article_lang = articleLang === "en" ? "en" : "zh";
   }
   return message;
 }

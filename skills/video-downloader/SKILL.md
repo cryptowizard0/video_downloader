@@ -39,7 +39,8 @@ description: 使用 yt-dlp 下载在线视频（YouTube、Bilibili、Twitter/X�
 | 下载其他网站的视频，或 YouTube 只要原视频 | `download-video.sh` |
 | 只要 YouTube 的英文/中文/双语字幕 | `download-youtube-subs.sh` |
 | 把已有的 `.srt` 内嵌进 MP4 | `mux-video-subs.sh` |
-| 总结视频、把字幕写成文章 | `extract-transcript.sh`，然后按下面的"字幕总结成文章"写 |
+| 总结视频、把字幕写成文章 | 按下面的"字幕写成文章"，你自己写 |
+| 用用户配置的模型写文章 | `summarize.sh` |
 
 ### YouTube 默认流程：视频 + 双语字幕 + 内嵌
 
@@ -91,24 +92,33 @@ d="$HOME/Downloads/video-downloader/Video Title"
 
 需要 `ffmpeg`。视频流直接复制、不重新编码；音频不是 AAC/ALAC/AC3 时转成 AAC；`.srt` 转成 `mov_text` 字幕轨。默认输出到同目录的 `*[subbed].mp4`，也可以传第三个参数指定输出路径。
 
-### 字幕总结成文章
+### 字幕写成文章
 
-用户要总结视频、或把字幕整理成文章时，按顺序做：
+用户要总结视频、或把字幕写成文章时，由你自己写，按顺序做：
 
-1. 生成文字稿。参数可以是已下载视频的目录、`.srt`/`.vtt` 文件、视频文件，或 YouTube 链接：
+1. 整理字幕。参数可以是已下载视频的目录、`.srt`/`.vtt` 文件、视频文件，或 YouTube 链接：
 
    ```bash
-   "$SKILL_DIR/scripts/extract-transcript.sh" "$HOME/Downloads/video-downloader/Video Title"
-   "$SKILL_DIR/scripts/extract-transcript.sh" --cookies-from-browser chrome "https://www.youtube.com/watch?v=VIDEO_ID"
+   "$SKILL_DIR/scripts/subtitle-text.sh" "$HOME/Downloads/video-downloader/Video Title"
+   "$SKILL_DIR/scripts/subtitle-text.sh" --cookies-from-browser chrome "https://www.youtube.com/watch?v=VIDEO_ID"
    ```
 
-   - 目录里依次找双语 `.srt`、其他 `.srt`（英文优先）、`.vtt`，都没有就读视频（`[subbed].mp4` 优先）里内嵌的字幕轨，所以默认流程删掉 `.srt` 后也能用。
+   - 输出写在一个新的临时目录里，最后一行是它的路径。开头几行记着视频目录、字幕语言和时长，之后每段以 `[mm:ss]` 开头。
+   - 目录里依次找单语 `.srt`（英文优先）、双语 `.srt`、其他 `.srt`、`.vtt`，都没有就读视频（`[subbed].mp4` 优先）里内嵌的字幕轨，所以默认流程删掉 `.srt` 后也能用。
    - 传 YouTube 链接时先调 `download-youtube-subs.sh` 下载字幕（字幕文件留在视频目录里），链接前的其他参数传给它。
-   - `--lang auto`（默认）遇到中英双语字幕只取英文，因为英文是原文、中文是 YouTube 机翻；原视频是中文时传 `--lang zh`。`--lang all` 保留每一行。
-   - 输出 `<下载目录>/<title>/<title>.transcript.md`，最后一行是它的路径。每段以 `[mm:ss]` 开头。
+   - `--lang auto`（默认）遇到中英双语字幕只取英文，因为英文是原文、中文是 YouTube 机翻；原视频是中文时传 `--lang zh`。
    - 其他网站的视频先用 `download-video.sh --write-subs --write-auto-subs --sub-langs "all,-live_chat" --convert-subs srt "URL"` 把字幕下到视频目录（加 `--skip-download` 只要字幕），再传那个目录。视频没有字幕时告诉用户，不要凭标题或简介编写文章。
-2. 读 [`references/article.md`](references/article.md)，按它的结构和检查项写文章：全文总结、关键要点、重点摘录、深度分析。
-3. 保存为同目录的 `<title>.article.md`，把路径告诉用户，并在回复里附上全文总结和关键要点。
+2. 读 [`references/article.md`](references/article.md) 和整理好的字幕全文，按规范写文章。文章语言跟用户和你对话的语言：中文对话写简体中文，英文对话写英文，用户指定了就按指定的。字幕太长、一次读不完时，按时间分段读，每段先记下要点、时间戳和原话，再基于笔记写。
+3. 保存为 `<视频目录>/<视频标题>.article.md`（两者都在整理结果的开头），已有同名文章就覆盖。然后删掉第 1 步的临时目录，视频目录里只留视频和文章。
+4. 把文章路径告诉用户，并在回复里附上全文总结和关键要点。
+
+用户明确要"用我配置的模型"写时，改用模型路径，它会调用用户在浏览器插件设置页或环境变量里配置的远程模型，自己完成整理、生成和核对：
+
+```bash
+"$SKILL_DIR/scripts/summarize.sh" --lang zh "$HOME/Downloads/video-downloader/Video Title"   # 英文文章用 --lang en
+```
+
+最后一行是文章路径；核对出的问题（时间戳或原话在字幕里找不到）会以"警告："开头打印出来，转告用户。没配置模型时脚本会报错并说明怎么配置。
 
 ## 更多示例
 

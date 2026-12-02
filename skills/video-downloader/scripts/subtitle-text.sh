@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Turn a video's subtitles into a timestamped transcript, <title>.transcript.md,
-# in the video's folder, as the source for a summary article.
+# Tidy a video's subtitles into timestamped plain text, the input for writing an
+# article (see ../references/article.md). The text is not kept in the video's
+# folder: it goes to a new temporary folder unless -o names a file, and the
+# caller deletes it once the article is written.
 #
-# usage: extract-transcript.sh [--lang auto|en|zh|all] <video folder | .srt | .vtt | video file>
-#        extract-transcript.sh [--lang ...] [extra yt-dlp args...] <youtube-url>
+# usage: subtitle-text.sh [--lang auto|en|zh|all] [-o FILE] <video folder | .srt | .vtt | video file>
+#        subtitle-text.sh [--lang ...] [-o FILE] [extra yt-dlp args...] <youtube-url>
 #
 # Subtitles are looked up in this order:
 #   a folder:     the single-language .srt for --lang (English for auto/en,
@@ -16,22 +18,23 @@
 #   a URL:        download-youtube-subs.sh fetches the subtitles first (extra
 #                 arguments such as --cookies-from-browser chrome go to it)
 # --lang auto keeps the English side of a bilingual file (the original; the
-# Chinese side is YouTube's machine translation). Prints the transcript path as
-# its last line.
+# Chinese side is YouTube's machine translation). The header records the video's
+# folder, where the article goes. Prints the text file's path as its last line.
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${script_dir}/common.sh"
-converter="${script_dir}/srt_to_transcript.py"
+converter="${script_dir}/subtitle_text.py"
 download_subs="${script_dir}/download-youtube-subs.sh"
 
-usage="usage: extract-transcript.sh [--lang auto|en|zh|all] [extra yt-dlp args...] <video folder | subtitle file | video file | youtube-url>"
+usage="usage: subtitle-text.sh [--lang auto|en|zh|all] [-o FILE] [extra yt-dlp args...] <video folder | subtitle file | video file | youtube-url>"
 if [[ $# -lt 1 ]]; then
   echo "${usage}" >&2
   exit 1
 fi
 
 lang="auto"
+output=""
 target="${!#}"
 extra_args=()
 rest=("${@:1:$#-1}")
@@ -44,6 +47,10 @@ while [[ ${i} -lt ${#rest[@]} ]]; do
       ;;
     --lang=*)
       lang="${rest[${i}]#--lang=}"
+      ;;
+    -o)
+      i=$((i + 1))
+      output="${rest[${i}]:-}"
       ;;
     *)
       extra_args+=("${rest[${i}]}")
@@ -60,7 +67,7 @@ case "${lang}" in
 esac
 
 if ! command -v python3 >/dev/null 2>&1; then
-  echo "python3 not found. Install Python 3 to build the transcript." >&2
+  echo "python3 not found. Install Python 3 to tidy the subtitles." >&2
   exit 1
 fi
 
@@ -81,7 +88,7 @@ if [[ ! -e "${target}" ]]; then
   exit 1
 fi
 
-temp_dir="$(mktemp -d "${TMPDIR:-/tmp}/video-downloader-transcript.XXXXXX")"
+temp_dir="$(mktemp -d "${TMPDIR:-/tmp}/video-downloader-subtitle-work.XXXXXX")"
 trap 'rm -rf "${temp_dir}"' EXIT
 shopt -s nullglob
 
@@ -174,6 +181,8 @@ case "${source_file}" in
     ;;
 esac
 
-output="${folder}/${title}.transcript.md"
-python3 "${converter}" --lang "${lang}" --title "${title}" --source-name "$(basename "${source_file}")" "${srt}" "${output}"
+if [[ -z "${output}" ]]; then
+  output="$(mktemp -d "${TMPDIR:-/tmp}/video-downloader-text.XXXXXX")/${title}.txt"
+fi
+python3 "${converter}" --lang "${lang}" --title "${title}" --folder "${folder}" --source-name "$(basename "${source_file}")" "${srt}" "${output}"
 echo "${output}"
