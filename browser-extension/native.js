@@ -101,6 +101,17 @@ export function startMessage(url, mode, { keepSubs = false, summarize = false, a
   return message;
 }
 
+// Open the model settings page. openOptionsPage() only knows the page once Chrome
+// has reloaded manifest.json, so an extension updated in place without a reload
+// would do nothing; fall back to opening the page's own URL in a tab.
+export async function openSettings() {
+  try {
+    await chrome.runtime.openOptionsPage();
+  } catch {
+    await chrome.tabs.create({ url: chrome.runtime.getURL("options.html") });
+  }
+}
+
 // Turn Chrome's native messaging errors into something actionable.
 export function explainHostError(error) {
   const text = String(error?.message || error);
