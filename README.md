@@ -41,6 +41,7 @@
 - 「下载这个视频，只要原视频，不要字幕」→ 仅下载视频（`<标题>.mp4`）
 - 「只下载这个视频的中英字幕」→ 仅下载英文、中文及双语 `.srt`
 - 「下载这个视频，字幕文件也保留」→ 输出 `[subbed].mp4` 并保留 `.srt`
+- 「总结这个视频，写成一篇文章」→ 把字幕整理成带时间戳的文字稿（`<标题>.transcript.md`），再生成包含全文总结、关键要点、重点摘录和深度分析的 `<标题>.article.md`
 - 「只要这个视频的音频，转成 mp3」→ 仅提取音频（`<标题>.mp3`）
 
 **命令行脚本**
@@ -59,6 +60,9 @@ skills/video-downloader/scripts/download-video.sh --yes-playlist "https://www.yo
 skills/video-downloader/scripts/download-youtube-subs.sh --cookies-from-browser chrome "https://www.youtube.com/watch?v=VIDEO_ID"
 skills/video-downloader/scripts/mux-video-subs.sh "<视频.mp4>" "<字幕.srt>"
 skills/video-downloader/scripts/update-yt-dlp.sh
+
+# 把字幕整理成带时间戳的文字稿（参数可以是视频目录、字幕文件、视频文件或 YouTube 链接），交给 Agent 写成文章
+skills/video-downloader/scripts/extract-transcript.sh "$HOME/Downloads/video-downloader/<标题>"
 ```
 
 可通过环境变量 `VIDEO_DOWNLOADER_OUTPUT` 修改下载目录，`YT_DLP` 指定 `yt-dlp` 路径。

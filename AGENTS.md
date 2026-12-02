@@ -32,6 +32,10 @@ Since this project does not use a traditional task runner (like npm or make), ag
   ```bash
   skills/video-downloader/scripts/mux-video-subs.sh "$HOME/Downloads/video-downloader/<title>/<title>.mp4" "$HOME/Downloads/video-downloader/<title>/<title>.bilingual.zh-en.srt"
   ```
+- **Summarize Subtitles Into an Article** (writes `<title>.transcript.md`; the agent then writes `<title>.article.md` following `skills/video-downloader/references/article.md`):
+  ```bash
+  skills/video-downloader/scripts/extract-transcript.sh "$HOME/Downloads/video-downloader/<title>"
+  ```
 - **Check Downloads**:
   ```bash
   ls -lh ~/Downloads/video-downloader/
@@ -53,7 +57,7 @@ Since this project does not use a traditional task runner (like npm or make), ag
 ## 2. Code & Tooling Guidelines
 
 ### File Structure
-- `skills/video-downloader/`: The only real copy of the skill: `SKILL.md`, `scripts/`, and the git-ignored `bin/` holding yt-dlp.
+- `skills/video-downloader/`: The only real copy of the skill: `SKILL.md`, `scripts/`, `references/` (docs `SKILL.md` points to, such as the article structure in `article.md`), and the git-ignored `bin/` holding yt-dlp.
 - `.claude/skills/video-downloader`, `.agents/skills/video-downloader`: Symlinks to `skills/video-downloader/`. Edit the real folder, never replace these links with copies.
 - `install.sh`: Installs missing ffmpeg/deno with Homebrew and fetches yt-dlp, then links the skill into user-level agent skill folders; `--browser` registers the Chrome native messaging host instead; `--deps` stops after the dependencies.
 - `packaging/`: Builds the double-click macOS release zip. `build-macos.sh <arm64|x86_64> [version]` bundles the project files with yt-dlp, ffmpeg/ffprobe (compiled from the official source by `build-ffmpeg.sh`: LGPL, no external libraries, only macOS system libraries linked), deno, and python-build-standalone, all pinned by SHA-256. `macos/*.command` are the install, uninstall, and update-yt-dlp scripts shipped in the zip. `.github/workflows/release.yml` builds both zips and attaches them when a release is published. When bumping a pinned tool, update its version and SHA-256 together.
@@ -86,6 +90,7 @@ Since this project does not use a traditional task runner (like npm or make), ag
 - **Validation**: After subtitle download, verify that `.srt` files were created and inspect a short excerpt to confirm timestamps and language pairing.
 - **Validation**: After subtitle muxing, verify the output file exists and inspect streams with `ffprobe` to confirm a subtitle track is present.
 - **Validation**: For the default YouTube flow, only `*[subbed].mp4` remains (the original video and `.srt` files are deleted after muxing). Run `file` and `ffprobe` on it, and check the subtitle pairing from the embedded track: `ffmpeg -v quiet -i "<title>[subbed].mp4" -map 0:s:0 -f srt - | head -n 12`.
+- **Validation**: For a subtitle summary, the article is written by the agent itself, not a script or an external LLM API. Check `<title>.article.md` against the "写完检查" list in `references/article.md`: every key point and quote carries a timestamp found in `<title>.transcript.md`.
 
 ### Subagent Selection
 - **Librarian**: Use for looking up `yt-dlp` documentation, supported sites, or specific extractor arguments.
