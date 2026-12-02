@@ -267,13 +267,16 @@ function renderArticle(article) {
   line.className = `job-article ${article.status}`;
   const nodes = [line];
   if (article.status === "done") {
-    const tokens = (n) => Number(n || 0).toLocaleString();
-    line.textContent = `文章已生成 · 输入 ${tokens(article.input_tokens)} / 输出 ${tokens(article.output_tokens)} tokens`;
+    const input = Number(article.input_tokens || 0);
+    const output = Number(article.output_tokens || 0);
+    line.textContent = `文章已生成 · ${(input + output).toLocaleString()} tokens`;
+    line.title = `输入 ${input.toLocaleString()} / 输出 ${output.toLocaleString()} tokens`;
     line.classList.add("job-meta");
     for (const warning of article.warnings || []) {
       const node = document.createElement("div");
       node.className = "job-warning";
       node.textContent = `⚠ ${warning}`;
+      node.title = warning; // the line is clamped to two lines
       nodes.push(node);
     }
   } else if (article.status === "failed") {
