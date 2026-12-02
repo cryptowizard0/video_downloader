@@ -9,6 +9,7 @@ import {
   getKeepSubs,
   isDownloadable,
   isYouTubeVideo,
+  openSettings,
   setArticlePrefs,
   setKeepSubs,
   startMessage,
@@ -39,7 +40,7 @@ async function init() {
   $("article-lang").value = prefs.articleLang;
   $("summarize").addEventListener("change", (event) => setArticlePrefs({ summarize: event.target.checked }));
   $("article-lang").addEventListener("change", (event) => setArticlePrefs({ articleLang: event.target.value }));
-  $("open-settings").addEventListener("click", () => chrome.runtime.openOptionsPage());
+  $("open-settings").addEventListener("click", () => openSettings().catch(showHostError));
   renderPage();
 
   $("open-folder").addEventListener("click", () => {

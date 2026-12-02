@@ -11,6 +11,7 @@ import {
   getArticlePrefs,
   getKeepSubs,
   isDownloadable,
+  openSettings,
   startMessage,
 } from "./native.js";
 
@@ -92,7 +93,7 @@ chrome.notifications.onClicked.addListener(async (notificationId) => {
     }
   }
   if (notificationId === "vd-no-model") {
-    chrome.runtime.openOptionsPage();
+    await openSettings();
   }
   chrome.notifications.clear(notificationId);
 });
