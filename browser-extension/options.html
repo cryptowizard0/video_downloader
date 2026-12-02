@@ -41,7 +41,7 @@
         <label>
           输出上限 max_tokens
           <input id="max-tokens" type="number" min="256" step="256" />
-          <span class="hint">文章被截断时调大；不能超过模型自己的输出上限。</span>
+          <span class="hint">每次回复的上限，推理模型的思考也算在里面。写不完时会自动接着写（最多 4 批）；提示思考用完上限时调大。不能超过模型自己的输出上限。</span>
         </label>
         <label>
           单次字幕长度上限（字符）
