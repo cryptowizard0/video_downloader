@@ -79,17 +79,48 @@ def find_best_match(source: dict, candidates: list[dict], used: set[int]) -> int
     return best_index
 
 
+def overlap_ms(a: dict, b: dict) -> int:
+    return max(0, min(a["end"], b["end"]) - max(a["start"], b["start"]))
+
+
 def merge_tracks(chinese_entries: list[dict], english_entries: list[dict]) -> list[dict]:
-    merged = []
+    # First pair each Chinese cue with its best English cue, one to one.
+    english_for = [[] for _ in chinese_entries]
     used_english = set()
-    for chinese in chinese_entries:
+    for chinese_index, chinese in enumerate(chinese_entries):
         english_index = find_best_match(chinese, english_entries, used_english)
-        english_text = ""
         if english_index is not None:
             english = english_entries[english_index]
             if abs(chinese["start"] - english["start"]) <= 2500:
                 used_english.add(english_index)
-                english_text = english["text"]
+                english_for[chinese_index].append(english_index)
+
+    # YouTube segments the translated track on its own, so two English cues can
+    # fall under one Chinese cue and the pass above leaves one unpaired. Attach
+    # each leftover to the Chinese cue it overlaps most; one that overlaps none
+    # becomes its own English-only cue, so no English text is lost.
+    english_only = []
+    for english_index, english in enumerate(english_entries):
+        if english_index in used_english or not english["text"]:
+            continue
+        best_index = None
+        best_overlap = 0
+        for chinese_index, chinese in enumerate(chinese_entries):
+            overlap = overlap_ms(english, chinese)
+            if overlap > best_overlap:
+                best_index = chinese_index
+                best_overlap = overlap
+        if best_index is None:
+            english_only.append(english)
+        else:
+            english_for[best_index].append(english_index)
+
+    merged = []
+    for chinese, english_indexes in zip(chinese_entries, english_for):
+        english_text = " ".join(
+            english_entries[index]["text"].replace("\n", " ")
+            for index in sorted(english_indexes, key=lambda index: english_entries[index]["start"])
+        )
         text_parts = [part for part in [chinese["text"], english_text] if part]
         merged.append(
             {
@@ -98,6 +129,8 @@ def merge_tracks(chinese_entries: list[dict], english_entries: list[dict]) -> li
                 "text": "\n".join(text_parts),
             }
         )
+    merged.extend(dict(entry) for entry in english_only)
+    merged.sort(key=lambda entry: entry["start"])
     return merged
 
 
