@@ -58,6 +58,14 @@ MODEL_RE = re.compile(r"^[A-Za-z0-9._:/@+\-]{1,200}$")
 KEY_RE = re.compile(r"^[\x21-\x7e]{1,512}$")
 REQUEST_TIMEOUT = 600  # seconds; a long article from a slow model can take minutes
 NOTES_MAX_TOKENS = 4096
+# A reply cut off by max_tokens is sent back for the model to continue, at most this
+# many times. Reasoning models count their thinking toward max_tokens too, so a long
+# input can leave too little room for the article in one reply.
+MAX_CONTINUATIONS = 3
+CONTINUE_PROMPT = (
+    "上面的回复因为长度上限在这里断开了。请从断开的地方原样接着写：不要重复已经写过的内容，"
+    "不要加任何说明，也不要重新开头；断在半句话中间时，就从那半句接着写。"
+)
 LANG_NAMES = {"zh": "简体中文", "en": "英文"}
 HEADINGS = {
     "zh": ["全文总结", "关键要点", "重点摘录", "深度分析"],
@@ -279,16 +287,21 @@ def explain_network_error(reason, settings: dict) -> str:
     return f"连不上 {settings['base_url']}：{reason}"
 
 
-def message_text(message: dict) -> str:
+def message_text(message: dict, strip: bool = True) -> str:
     content = message.get("content") or ""
     if isinstance(content, list):  # some providers return content parts
         content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
-    # Reasoning models served through some gateways put their thinking inline.
-    return re.sub(r"<think>.*?</think>", "", str(content), flags=re.S).strip()
+    # Reasoning models served through some gateways put their thinking inline; a
+    # reply cut off while thinking has no closing tag.
+    content = re.sub(r"<think>.*?(?:</think>|$)", "", str(content), flags=re.S)
+    return content.strip() if strip else content
 
 
-def chat(settings: dict, messages: list[dict], max_tokens: int, timeout: float = REQUEST_TIMEOUT) -> tuple[str, dict, str]:
-    """One /chat/completions call: (text, usage, finish_reason)."""
+def chat(
+    settings: dict, messages: list[dict], max_tokens: int, timeout: float = REQUEST_TIMEOUT, strip: bool = True
+) -> tuple[str, dict, str]:
+    """One /chat/completions call: (text, usage, finish_reason). strip=False keeps the
+    text's edges as sent, so a reply cut off mid-line can be joined to its continuation."""
     payload = {"model": settings["model"], "messages": messages, "max_tokens": max_tokens}
     try:
         reply = http_json(settings, "POST", "/chat/completions", payload, timeout)
@@ -306,7 +319,8 @@ def chat(settings: dict, messages: list[dict], max_tokens: int, timeout: float =
         "input": int(usage.get("prompt_tokens") or 0),
         "output": int(usage.get("completion_tokens") or 0),
     }
-    return message_text(choices[0].get("message") or {}), tokens, str(choices[0].get("finish_reason") or "")
+    message = choices[0].get("message") or {}
+    return message_text(message, strip), tokens, str(choices[0].get("finish_reason") or "")
 
 
 # ---------- writing the article ----------
@@ -348,6 +362,22 @@ def split_evenly(paragraphs: list[tuple[str, str]], max_chars: int) -> list[list
         chunks[-1].append(paragraph)
         filled += size
     return chunks
+
+
+def join_continuation(text: str, piece: str) -> str:
+    """Append a continuation to a reply that was cut off, without doubling the seam."""
+    if not text:
+        return piece
+    piece = re.sub(r"^\s*```(?:markdown|md)?[ \t]*\n", "", piece)  # it may reopen a code block
+    head = piece.lstrip()
+    # Models sometimes start by repeating the last words they wrote.
+    for size in range(min(300, len(text), len(head)), 3, -1):
+        if text.endswith(head[:size]):
+            return text + head[size:]
+    # A new heading, list item, quote, or table row needs its own line.
+    if not text.endswith("\n") and not piece.startswith("\n") and re.match(r"(#{1,6} |> |\d+\. |[-*] |\|)", head):
+        return text + ("\n\n" if head.startswith("#") else "\n") + head
+    return text + piece
 
 
 def clean_article(text: str) -> str:
@@ -410,17 +440,36 @@ def write_article(text_file: Path, lang: str, source_url: str | None, output: Pa
     usage = {"input": 0, "output": 0, "calls": 0}
 
     def call(system: str, user: str, max_tokens: int, what: str) -> str:
-        text, tokens, finish = chat(
-            settings, [{"role": "system", "content": system}, {"role": "user", "content": user}], max_tokens
-        )
-        usage["input"] += tokens["input"]
-        usage["output"] += tokens["output"]
-        usage["calls"] += 1
-        if finish == "length":
+        """One reply, written in batches: a reply cut off by max_tokens is continued."""
+        prompt = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        messages = prompt
+        text = ""
+        for batch in range(1, MAX_CONTINUATIONS + 2):
+            if batch > 1:
+                progress(f"{what}较长，接着写第 {batch} 批")
+            piece, tokens, finish = chat(settings, messages, max_tokens, strip=False)
+            usage["input"] += tokens["input"]
+            usage["output"] += tokens["output"]
+            usage["calls"] += 1
+            if finish == "length" and not piece.strip():
+                raise LlmError(
+                    f"模型的思考过程就用完了输出上限 {max_tokens} tokens，{what}还没开始写。"
+                    "请在设置页的高级选项里调大 max_tokens（推理模型建议 32768 或更高），或换一个不带思考的模型。"
+                )
+            text = join_continuation(text, piece)
+            if finish != "length":
+                break
+            # The prompt stays the same, so providers with prompt caching reuse it.
+            messages = prompt + [
+                {"role": "assistant", "content": text},
+                {"role": "user", "content": CONTINUE_PROMPT},
+            ]
+        else:
             raise LlmError(
-                f"{what}写到一半被截断（超过了输出上限 {max_tokens} tokens）。"
+                f"{what}太长，分 {MAX_CONTINUATIONS + 1} 批（每批上限 {max_tokens} tokens）还没写完。"
                 "请在设置页的高级选项里调大 max_tokens，或换一个输出上限更高的模型。"
             )
+        text = text.strip()
         if not text:
             raise LlmError(f"模型在{what}时返回了空内容")
         return text
