@@ -87,7 +87,7 @@ Since this project does not use a traditional task runner (like npm or make), ag
    - The scripts create the downloads folder when it is missing; don't create one inside the project.
    - Capture and report `yt-dlp` exit codes. If a download fails, analyze the stderr for common issues (e.g., age restriction, geo-blocking, or outdated binary).
    - If `ffmpeg` is not installed, do not default to formats that require merging or remuxing.
-   - For YouTube subtitle requests, prefer downloading `en-orig/en` and `zh-Hans` timed subtitles from YouTube first. Only introduce external translation if no Chinese subtitle track is available.
+   - For YouTube subtitle requests, prefer downloading `en-orig/en` and `zh-Hans` timed subtitles from YouTube first; for a Chinese-language video (a human-made `zh*` track and no `en-orig`), pair that track in Simplified Chinese (`zh-Hans-zh`) with its English translation (`en-zh`), and mux with `--original zh` so the track's `handler_name` says the Chinese side is the original (MP4 drops a stream's `title`). Only introduce external translation if no Chinese subtitle track is available.
    - For subtitle muxing requests, prefer MP4 + `mov_text` when the user targets QuickTime. Fail early with a clear message if `ffmpeg` is unavailable.
 3. **Naming Conventions**:
    - Downloads should preserve original video titles where possible using `yt-dlp` templates.

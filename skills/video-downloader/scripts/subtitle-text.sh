@@ -8,8 +8,8 @@
 #        subtitle-text.sh [--lang ...] [-o FILE] [extra yt-dlp args...] <youtube-url>
 #
 # Subtitles are looked up in this order:
-#   a folder:     the single-language .srt for --lang (English for auto/en,
-#                 Chinese for zh), then <title>.bilingual.zh-en.srt, any other
+#   a folder:     the single-language .srt for --lang (the spoken language
+#                 for auto, English for en, Chinese for zh), then <title>.bilingual.zh-en.srt, any other
 #                 .srt, .vtt files, then the subtitle track embedded in a video
 #                 file. The single-language files come first because they
 #                 keep each language's own timing; a bilingual file follows the
@@ -18,7 +18,8 @@
 #   a URL:        download-youtube-subs.sh fetches the subtitles first (extra
 #                 arguments such as --cookies-from-browser chrome go to it)
 # --lang auto keeps the English side of a bilingual file (the original; the
-# Chinese side is YouTube's machine translation). The header records the video's
+# Chinese side is YouTube's machine translation), except for an embedded track
+# named (handler_name) "... (Chinese original)", where it keeps the Chinese side. The header records the video's
 # folder, where the article goes. Prints the text file's path as its last line.
 set -euo pipefail
 
@@ -128,8 +129,11 @@ if [[ -d "${target}" ]]; then
   folder="$(cd "${target}" && pwd)"
   title="$(basename "${folder}")"
   case "${lang}" in
-    auto | en) preferred=("${folder}"/*.en-orig.srt "${folder}"/*.en.srt "${folder}"/*.en-*.srt) ;;
-    zh) preferred=("${folder}"/*.zh-Hans-en.srt "${folder}"/*.zh-Hans.srt "${folder}"/*.zh*.srt) ;;
+    # auto wants the spoken language: en-orig marks an English video, and
+    # zh-Hans-zh* (a human-made Chinese track) a Chinese one.
+    auto) preferred=("${folder}"/*.en-orig.srt "${folder}"/*.zh-Hans-zh*.srt "${folder}"/*.en.srt "${folder}"/*.en-*.srt) ;;
+    en) preferred=("${folder}"/*.en-orig.srt "${folder}"/*.en.srt "${folder}"/*.en-*.srt) ;;
+    zh) preferred=("${folder}"/*.zh-Hans-en.srt "${folder}"/*.zh-Hans.srt "${folder}"/*.zh-Hans-zh*.srt "${folder}"/*.zh*.srt) ;;
     all) preferred=() ;;
   esac
   source_file="$(first_existing \
@@ -180,6 +184,16 @@ case "${source_file}" in
     fi
     ;;
 esac
+
+# A Chinese video's [subbed].mp4 names its track (handler_name) "... (Chinese
+# original)": there the English side is YouTube's translation, so auto keeps
+# the Chinese side.
+if [[ "${lang}" == "auto" && "${srt}" == "${temp_dir}/embedded.srt" ]] && command -v ffprobe >/dev/null 2>&1; then
+  track_name="$(ffprobe -v error -select_streams s:0 -show_entries stream_tags=handler_name -of default=nw=1:nk=1 "${source_file}" 2>/dev/null || true)"
+  if [[ "${track_name}" == *"(Chinese original)"* ]]; then
+    lang="zh"
+  fi
+fi
 
 if [[ -z "${output}" ]]; then
   output="$(mktemp -d "${TMPDIR:-/tmp}/video-downloader-text.XXXXXX")/${title}.txt"
