@@ -16,7 +16,7 @@
 
 - **IINA 字幕窗口**：在终端运行 `"$HOME/Applications/Video Downloader/install.sh" --iina`，见下文[IINA 字幕窗口](#iina-字幕窗口)
 - **更新 yt-dlp**：双击 `~/Applications/Video Downloader/Update yt-dlp.command`
-- **卸载**：双击 `~/Applications/Video Downloader/Uninstall.command`，并在 Chrome 扩展页移除插件
+- **卸载**：双击 `~/Applications/Video Downloader/Uninstall.command`（装过 IINA 字幕窗口的话会一起移除），并在 Chrome 扩展页移除插件
 
 ### 2. 从源码安装
 

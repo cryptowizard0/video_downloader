@@ -198,15 +198,17 @@ install_iina_plugin() {
     echo "--iina is for macOS only (IINA is a macOS player)" >&2
     exit 1
   fi
+  # Only a link to this copy's plugin: uninstalling the release package must not
+  # remove a link to a source checkout, or the other way round.
   if [[ "${uninstall}" -eq 1 ]]; then
-    if [[ -L "${iina_plugin_link}" ]]; then
+    if [[ -L "${iina_plugin_link}" && "$(readlink "${iina_plugin_link}")" == "${iina_plugin_src}" ]]; then
       rm "${iina_plugin_link}"
+      defaults delete com.colliderli.iina "PluginEnabled.${iina_plugin_id}" 2>/dev/null || true
       echo "removed ${iina_plugin_link}"
+      echo "Restart IINA to unload the plugin."
     else
-      echo "skipped ${iina_plugin_link} (not installed)"
+      echo "skipped ${iina_plugin_link} (not a link to this copy)"
     fi
-    defaults delete com.colliderli.iina "PluginEnabled.${iina_plugin_id}" 2>/dev/null || true
-    echo "Restart IINA to unload the plugin."
     return
   fi
   if [[ -e "${iina_plugin_link}" && ! -L "${iina_plugin_link}" ]]; then
