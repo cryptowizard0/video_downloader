@@ -2,6 +2,7 @@
 # Install video-downloader's tools, then the skill for every project or the Chrome extension's host.
 # usage: ./install.sh [--uninstall] [--target DIR]...   # link the skill into user-level agent skill folders
 #        ./install.sh --browser [--uninstall]           # register the Chrome extension's native host
+#        ./install.sh --iina [--uninstall]              # link the lyrics-style subtitle plugin into IINA
 #        ./install.sh --deps                            # only install the tools
 # Installs first check for ffmpeg and deno, install missing ones with Homebrew, and
 # fetch yt-dlp into the skill's bin/. Add --no-deps to skip that step.
@@ -19,6 +20,7 @@ extension_dir="${repo_dir}/browser-extension"
 
 uninstall=0
 browser=0
+iina=0
 deps_only=0
 no_deps=0
 targets=()
@@ -29,6 +31,9 @@ while [[ $# -gt 0 ]]; do
       ;;
     --browser)
       browser=1
+      ;;
+    --iina)
+      iina=1
       ;;
     --deps)
       deps_only=1
@@ -45,7 +50,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     -h|--help)
-      sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -181,6 +186,53 @@ Next, in Chrome:
   3. Click "Load unpacked" and choose: ${extension_dir}
 EOF
 }
+
+# IINA loads a plugin folder named *.iinaplugin-dev as a development plugin, so a
+# link to iina-plugin/ picks up edits after IINA restarts.
+iina_plugin_src="${repo_dir}/iina-plugin"
+iina_plugin_id="com.video-downloader.subtitle-lyrics"
+iina_plugin_link="${HOME}/Library/Application Support/com.colliderli.iina/plugins/${iina_plugin_id}.iinaplugin-dev"
+
+install_iina_plugin() {
+  if [[ "$(uname -s)" != Darwin ]]; then
+    echo "--iina is for macOS only (IINA is a macOS player)" >&2
+    exit 1
+  fi
+  if [[ "${uninstall}" -eq 1 ]]; then
+    if [[ -L "${iina_plugin_link}" ]]; then
+      rm "${iina_plugin_link}"
+      echo "removed ${iina_plugin_link}"
+    else
+      echo "skipped ${iina_plugin_link} (not installed)"
+    fi
+    defaults delete com.colliderli.iina "PluginEnabled.${iina_plugin_id}" 2>/dev/null || true
+    echo "Restart IINA to unload the plugin."
+    return
+  fi
+  if [[ -e "${iina_plugin_link}" && ! -L "${iina_plugin_link}" ]]; then
+    echo "skipped ${iina_plugin_link}: a real folder is already there; move it away and re-run" >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "${iina_plugin_link}")"
+  ln -sfn "${iina_plugin_src}" "${iina_plugin_link}"
+  echo "linked ${iina_plugin_link} -> ${iina_plugin_src}"
+  # IINA loads a new plugin switched off; this is the switch in its Plugins settings.
+  defaults write com.colliderli.iina "PluginEnabled.${iina_plugin_id}" -bool true
+  echo "enabled the plugin in IINA's settings"
+  cat <<EOF
+
+Next, in IINA:
+  1. Quit and reopen IINA (it loads plugins at startup)
+  2. Open a video with subtitles; the "字幕" window opens beside the player
+Embedded subtitle tracks are read with ffmpeg (brew install ffmpeg).
+EOF
+}
+
+# The plugin needs no yt-dlp or deno, so it skips the tools step.
+if [[ "${iina}" -eq 1 ]]; then
+  install_iina_plugin
+  exit 0
+fi
 
 # Tools first, so the first download (from an agent or from Chrome) doesn't stall on them.
 if [[ "${uninstall}" -eq 0 && "${no_deps}" -eq 0 ]]; then

@@ -1,0 +1,13 @@
+{
+  "name": "字幕滚动",
+  "identifier": "com.video-downloader.subtitle-lyrics",
+  "version": "0.2.0",
+  "description": "在播放器旁边单独开一个窗口，像歌词一样滚动显示当前视频的字幕：当前句高亮并保持在中间，点任意一句跳到那里播放。不挡住视频画面。",
+  "author": {
+    "name": "video_downloader"
+  },
+  "entry": "main.js",
+  "permissions": [
+    "file-system"
+  ]
+}

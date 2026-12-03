@@ -63,7 +63,7 @@ echo "== project files" >&2
 (
   cd "${repo}"
   git ls-files -z --cached --others --exclude-standard -- \
-    install.sh LICENSE README.md browser-extension native-host skills/video-downloader |
+    install.sh LICENSE README.md browser-extension iina-plugin native-host skills/video-downloader |
     tar --null -cf - -T -
 ) | tar -xf - -C "${pkg}"
 cp "${repo}/packaging/macos/"*.command "${pkg}/"
