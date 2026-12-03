@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root {
+        --text: rgba(0, 0, 0, 0.88);
+        --muted: rgba(0, 0, 0, 0.42);
+        --faint: rgba(0, 0, 0, 0.28);
+        --hover: rgba(0, 0, 0, 0.05);
+        --accent: #2563eb;
+        --button: rgba(255, 255, 255, 0.9);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --text: rgba(255, 255, 255, 0.95);
+          --muted: rgba(255, 255, 255, 0.45);
+          --faint: rgba(255, 255, 255, 0.3);
+          --hover: rgba(255, 255, 255, 0.07);
+          --accent: #6ea0ff;
+          --button: rgba(40, 40, 44, 0.92);
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+
+      body {
+        color: var(--text);
+        font: 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+
+      /* The window's close button sits over the page (the title bar is hidden),
+         so the list fades out under it, and at the bottom, like a lyrics view. */
+      .scroller {
+        height: 100%;
+        overflow-y: auto;
+        scrollbar-width: none;
+        -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+        mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
+      }
+
+      .scroller::-webkit-scrollbar {
+        display: none;
+      }
+
+      .status {
+        padding: 40% 24px 0;
+        color: var(--muted);
+        text-align: center;
+      }
+
+      /* Room above the first and below the last cue, so either can sit in the middle. */
+      .cues {
+        list-style: none;
+        margin: 0;
+        padding: 45vh 14px;
+      }
+
+      .cue {
+        padding: 7px 10px;
+        border-radius: 8px;
+        cursor: pointer;
+        color: var(--muted);
+        transition: color 0.2s, opacity 0.2s;
+      }
+
+      .cue:hover {
+        background: var(--hover);
+      }
+
+      .cue p {
+        margin: 0;
+      }
+
+      .cue .first {
+        font-size: 14px;
+      }
+
+      .cue .rest {
+        font-size: 12px;
+        color: var(--faint);
+      }
+
+      .cue .time {
+        display: none;
+        font-size: 11px;
+        color: var(--faint);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .cue:hover .time,
+      .cue.current .time {
+        display: block;
+      }
+
+      .cue.current {
+        color: var(--text);
+      }
+
+      .cue.current .first {
+        font-size: 16px;
+        font-weight: 600;
+      }
+
+      .cue.current .rest {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      /* Between two cues: the last line stays marked, but not as being spoken. */
+      .cue.current:not(.active) {
+        opacity: 0.7;
+      }
+
+      .cue.current.active .time {
+        color: var(--accent);
+      }
+
+      .follow {
+        position: fixed;
+        left: 50%;
+        bottom: 14px;
+        transform: translateX(-50%);
+        padding: 5px 12px;
+        border: none;
+        border-radius: 99px;
+        background: var(--button);
+        color: var(--accent);
+        font: inherit;
+        font-size: 12px;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+        cursor: pointer;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="scroller" class="scroller">
+      <p id="status" class="status">打开有字幕的视频后，这里会像歌词一样显示字幕。</p>
+      <ol id="cues" class="cues" hidden></ol>
+    </div>
+    <button id="follow" class="follow" type="button" hidden>回到当前</button>
+
+    <script>
+      const scroller = document.getElementById("scroller");
+      const list = document.getElementById("cues");
+      const statusLine = document.getElementById("status");
+      const followButton = document.getElementById("follow");
+      // Scrolling by hand stops following the playing line for a while, like a lyrics view.
+      const FOLLOW_PAUSE_MS = 5000;
+
+      let items = [];
+      let current = -1;
+      let pausedUntil = 0;
+
+      function clock(seconds) {
+        const whole = Math.floor(seconds);
+        const h = Math.floor(whole / 3600);
+        const m = String(Math.floor((whole % 3600) / 60)).padStart(h ? 2 : 1, "0");
+        const s = String(whole % 60).padStart(2, "0");
+        return h ? `${h}:${m}:${s}` : `${m}:${s}`;
+      }
+
+      function following() {
+        return Date.now() >= pausedUntil;
+      }
+
+      function scrollToCurrent(smooth) {
+        const item = items[current];
+        if (item) {
+          item.scrollIntoView({ block: "center", behavior: smooth ? "smooth" : "auto" });
+        }
+      }
+
+      function renderCue(cue) {
+        const item = document.createElement("li");
+        item.className = "cue";
+        const time = document.createElement("span");
+        time.className = "time";
+        time.textContent = clock(cue.start);
+        item.append(time);
+        cue.lines.forEach((line, index) => {
+          const text = document.createElement("p");
+          text.className = index === 0 ? "first" : "rest";
+          text.textContent = line;
+          item.append(text);
+        });
+        item.addEventListener("click", () => {
+          pausedUntil = 0;
+          followButton.hidden = true;
+          iina.postMessage("seek", { time: cue.start });
+        });
+        return item;
+      }
+
+      iina.onMessage("cues", (data) => {
+        items = [];
+        current = -1;
+        pausedUntil = 0;
+        followButton.hidden = true;
+        if (!data || data.status !== "ready") {
+          list.replaceChildren();
+          list.hidden = true;
+          statusLine.textContent = (data && data.message) || "";
+          statusLine.hidden = false;
+          return;
+        }
+        items = data.cues.map(renderCue);
+        list.replaceChildren(...items);
+        list.hidden = false;
+        statusLine.hidden = true;
+        scroller.scrollTop = 0;
+      });
+
+      iina.onMessage("position", (data) => {
+        const previous = items[current];
+        if (previous) {
+          previous.classList.remove("current", "active");
+        }
+        const jumped = Math.abs(data.index - current) > 1;
+        current = data.index;
+        const item = items[current];
+        if (!item) {
+          return;
+        }
+        item.classList.add("current");
+        item.classList.toggle("active", data.active);
+        if (following()) {
+          followButton.hidden = true;
+          scrollToCurrent(!jumped);
+        }
+      });
+
+      scroller.addEventListener(
+        "wheel",
+        () => {
+          pausedUntil = Date.now() + FOLLOW_PAUSE_MS;
+          followButton.hidden = items.length === 0;
+        },
+        { passive: true },
+      );
+
+      // The cues usually arrive while the tab is hidden and has no height, so the
+      // first scroll lands in the wrong place; center again once the tab shows.
+      function recenter() {
+        if (following()) {
+          scrollToCurrent(false);
+        }
+      }
+      window.addEventListener("resize", recenter);
+      document.addEventListener("visibilitychange", recenter);
+
+      // Opening this window takes keyboard focus from the player, so pass the
+      // playback keys on.
+      const KEYS = { " ": "space", ArrowLeft: "left", ArrowRight: "right" };
+      document.addEventListener("keydown", (event) => {
+        const key = KEYS[event.key];
+        if (key && !event.metaKey && !event.ctrlKey && !event.altKey) {
+          event.preventDefault();
+          iina.postMessage("key", { key });
+        }
+      });
+
+      followButton.addEventListener("click", () => {
+        pausedUntil = 0;
+        followButton.hidden = true;
+        scrollToCurrent(true);
+      });
+
+      iina.postMessage("ready");
+    </script>
+  </body>
+</html>

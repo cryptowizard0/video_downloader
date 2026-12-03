@@ -1,6 +1,6 @@
 # video_downloader
 
-基于 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 的视频下载工具，支持 YouTube、Bilibili、Twitter/X 等 1700+ 网站。提供 Chrome 插件、Agent Skill（Claude Code / Codex 等）和命令行脚本三种使用方式；下载 YouTube 时默认同时获取中英双语字幕并内嵌为 QuickTime 可播的 `<标题>[subbed].mp4`，还能把视频字幕写成一篇文章（全文总结、关键要点、重点摘录、深度分析），可以用 Agent 写，也可以在插件里用你自己配置的大模型写。所有文件默认保存至 `~/Downloads/video-downloader/`。
+基于 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 的视频下载工具，支持 YouTube、Bilibili、Twitter/X 等 1700+ 网站。提供 Chrome 插件、Agent Skill（Claude Code / Codex 等）和命令行脚本三种使用方式；下载 YouTube 时默认同时获取中英双语字幕并内嵌为 QuickTime 可播的 `<标题>[subbed].mp4`，还能把视频字幕写成一篇文章（全文总结、关键要点、重点摘录、深度分析），可以用 Agent 写，也可以在插件里用你自己配置的大模型写。用 [IINA](https://iina.io) 播放时，可以装一个插件，在播放器旁边单独开一个窗口，像歌词一样滚动显示字幕，不挡画面。所有文件默认保存至 `~/Downloads/video-downloader/`。
 
 ## 使用方法
 
@@ -14,6 +14,7 @@
 
 在视频页面点击插件图标，选好「视频 + 双语字幕」「只要视频」或「只要字幕」后点「下载」；也可以右键选择「用 Video Downloader 下载」。打开弹窗里的「保留字幕文件」开关后，「视频 + 双语字幕」会在 `[subbed].mp4` 旁保留英文、中文和双语 `.srt`；打开「生成总结文章」开关（需先配置模型，见下文[字幕写成文章](#字幕写成文章)），下载完会接着生成文章。这些选择都会被记住，右键菜单也按它们来。首次下载 YouTube 时如弹出钥匙串提示访问「Chrome Safe Storage」，点击「始终允许」。
 
+- **IINA 字幕窗口**：在终端运行 `"$HOME/Applications/Video Downloader/install.sh" --iina`，见下文[IINA 字幕窗口](#iina-字幕窗口)
 - **更新 yt-dlp**：双击 `~/Applications/Video Downloader/Update yt-dlp.command`
 - **卸载**：双击 `~/Applications/Video Downloader/Uninstall.command`，并在 Chrome 扩展页移除插件
 
@@ -28,6 +29,12 @@
 ```
 
 然后在 Chrome 打开 `chrome://extensions`，开启「开发者模式」→「加载已解压的扩展程序」→ 选择 `browser-extension/`。
+
+**IINA 字幕窗口**
+
+```bash
+./install.sh --iina             # 把 iina-plugin/ 链接到 IINA 的插件目录（卸载加 --uninstall）
+```
 
 **Agent Skill（Claude Code / Codex 等）**
 
@@ -85,6 +92,19 @@ skills/video-downloader/scripts/summarize.sh "$HOME/Downloads/video-downloader/<
 
 设置存在 `~/Library/Application Support/video-downloader/llm.json`，只有你自己能读写，插件只能看到密钥末 4 位。命令行也可以用环境变量 `VIDEO_DOWNLOADER_LLM_BASE_URL`、`VIDEO_DOWNLOADER_LLM_API_KEY`、`VIDEO_DOWNLOADER_LLM_MODEL` 临时覆盖。以前下载的视频用 `summarize.sh <视频目录>` 生成文章。「只要视频」和其他网站的下载不带字幕，暂不支持生成文章。
 
+## IINA 字幕窗口
+
+`iina-plugin/` 是一个 [IINA](https://iina.io) 插件（需要 IINA 1.4 及以上）：在播放器右边单独开一个「字幕」窗口，把整条字幕按时间列出来，像歌词一样滚动，当前这句高亮并保持在中间，不挡视频画面。
+
+- 窗口贴着播放器右边，和播放器一样高；播放器移动、缩放时跟着走。右边放不下就放左边，两边都放不下就把播放器往左挪一点。
+- 点任意一句跳到那里播放；用滚轮往前翻时暂停跟随 5 秒，点「回到当前」立即回来。
+- 窗口打开后键盘焦点在它上面，空格、←、→ 照样控制暂停和快退快进。
+- 打开有字幕的视频时窗口自动弹出；关掉后这个播放器里不再自动弹，要再打开就选菜单「Plugin → 显示字幕窗口」。
+
+安装：运行 `./install.sh --iina`（Release 用户见上文），然后用 ⌘Q 完全退出 IINA 再重新打开。脚本会顺便在 IINA 设置里启用插件（IINA 新装的插件默认是关的）。
+
+插件读的是当前选中的字幕轨（字幕关着时读第一条）：外挂的 `.srt` / `.vtt` 直接读，视频里内嵌的字幕轨（比如 `[subbed].mp4` 里的中英双语轨）用 `ffmpeg` 导出，找的是 Homebrew 和 Release 安装包里的 `ffmpeg`。字幕延迟（`sub-delay`）会算进去。
+
 ## 常见问题
 
 | 现象 | 处理 |
@@ -100,6 +120,8 @@ skills/video-downloader/scripts/summarize.sh "$HOME/Downloads/video-downloader/<
 | 文章生成失败：分 4 批还没写完 | 在模型设置的「高级选项」里调大 max_tokens，或换输出上限更高的模型 |
 | 视频很长，模型报上下文超长 | 在「高级选项」里调小「单次字幕长度上限」，长字幕会先分段做笔记再合成文章 |
 | 任务里显示「时间戳 / 摘录对不上」 | 模型编造或改写了内容，打开文章核对，或点「重试总结」重新生成 |
+| IINA 里没有弹出「字幕」窗口 | 确认运行过 `./install.sh --iina`，并完全退出 IINA（⌘Q）后重新打开；「设置 → 插件」里应能看到「字幕滚动」并且已勾选；关掉过窗口的话选「Plugin → 显示字幕窗口」 |
+| IINA 字幕窗口提示「找不到 ffmpeg」 | 运行 `brew install ffmpeg`，或安装 Release 安装包（自带 `ffmpeg`） |
 | Agent 找不到该 skill | 跨项目使用需先运行 `./install.sh`，并新开会话 |
 
 ## 许可证
