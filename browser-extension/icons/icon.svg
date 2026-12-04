@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Film frame with a download arrow. Source of icon32/48/128.png; icon16.png comes from icon-small.svg.
+       Render: for s in 32 48 128; do rsvg-convert -w $s -h $s icon.svg -o icon$s.png; done -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbbf24"/>
+      <stop offset="1" stop-color="#f97316"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <rect x="20" y="24" width="88" height="80" rx="12" fill="#1c1917"/>
+  <g fill="#fbbf24">
+    <rect x="31" y="30" width="8" height="7" rx="2"/>
+    <rect x="46" y="30" width="8" height="7" rx="2"/>
+    <rect x="61" y="30" width="8" height="7" rx="2"/>
+    <rect x="76" y="30" width="8" height="7" rx="2"/>
+    <rect x="91" y="30" width="8" height="7" rx="2"/>
+  </g>
+  <g fill="#f97316">
+    <rect x="31" y="91" width="8" height="7" rx="2"/>
+    <rect x="46" y="91" width="8" height="7" rx="2"/>
+    <rect x="61" y="91" width="8" height="7" rx="2"/>
+    <rect x="76" y="91" width="8" height="7" rx="2"/>
+    <rect x="91" y="91" width="8" height="7" rx="2"/>
+  </g>
+  <path d="M64 45 V79 M49 64 L64 79 L79 64" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
