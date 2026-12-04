@@ -80,6 +80,7 @@ description: 使用 yt-dlp 下载在线视频（YouTube、Bilibili、Twitter/X�
 脚本会成对选择时间线一致的两条轨：
 - 视频有人工英文字幕时：用人工的 `en`，配 YouTube 从它翻译的 `zh-Hans-en`（文件名 `*.en.srt` + `*.zh-Hans-en.srt`）
 - 只有自动字幕时：用自动识别的 `en-orig`（没有就用 `en`），配平台翻译的 `zh-Hans`
+- 中文视频（有人工中文字幕 `zh`、`zh-TW` 等，没有 `en-orig`）：用这条中文字幕的简体版 `zh-Hans-zh`，配 YouTube 从它翻译的英文 `en-zh`（文件名 `*.zh-Hans-zh.srt` + `*.en-zh.srt`）。默认流程会把内嵌字幕轨的名字（`handler_name`）设为 `Chinese-English (Chinese original)`，写文章时据此取中文原文
 - 只有 `.vtt` 格式的轨会用 `ffmpeg` 转成 `.srt`，所以没装 `ffmpeg` 时可能找不到英文字幕
 - 视频没有任何简体中文轨时脚本会报错，并提示用 `--list-subs` 查看可用字幕。这时再考虑接外部翻译，不要默认引入翻译依赖
 

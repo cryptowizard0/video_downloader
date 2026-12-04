@@ -59,7 +59,9 @@ download_subs_args+=("${url}")
 
 "${download_video}" "${download_video_args[@]}"
 
-subtitle_path="$("${download_subs}" "${download_subs_args[@]}" | tail -n 1)"
+subs_output="$("${download_subs}" "${download_subs_args[@]}")"
+subtitle_path="$(tail -n 1 <<<"${subs_output}")"
+original_lang="$(sed -n 's/^original language: //p' <<<"${subs_output}" | tail -n 1)"
 if [[ -z "${subtitle_path}" || ! -f "${subtitle_path}" ]]; then
   echo "bilingual subtitle not found for ${url}" >&2
   exit 1
@@ -85,7 +87,7 @@ if [[ -z "${video_path}" ]]; then
   exit 1
 fi
 
-subbed_path="$("${mux_subs}" "${video_path}" "${subtitle_path}" | tail -n 1)"
+subbed_path="$("${mux_subs}" --original "${original_lang:-en}" "${video_path}" "${subtitle_path}" | tail -n 1)"
 
 # [subbed].mp4 now holds the video, audio and subtitles, so the sources are
 # duplicates. Delete them only after confirming its video and subtitle tracks.

@@ -78,7 +78,7 @@ skills/video-downloader/scripts/summarize.sh "$HOME/Downloads/video-downloader/<
 
 把一个视频的字幕写成一篇文章，存为视频目录里的 `<标题>.article.md`，依次是：全文总结、关键要点（每条带时间戳）、重点摘录（原话，语言不同时附译文）、深度分析（核心逻辑、背景、局限与反方观点、可行动的启发）。文章可以写简体中文或英文。结构定义在 [`skills/video-downloader/references/article.md`](skills/video-downloader/references/article.md)，两种写法共用它。
 
-视频目录里最终只多一篇文章：字幕会先整理成带 `[mm:ss]` 时间戳的文字（中英双语字幕默认取英文原文，因为中文是 YouTube 机翻），用完即删。默认流程删掉 `.srt` 后，会从 `[subbed].mp4` 的内嵌字幕轨里读。
+视频目录里最终只多一篇文章：字幕会先整理成带 `[mm:ss]` 时间戳的文字（中英双语字幕默认取英文原文，因为中文是 YouTube 机翻；中文视频反过来，取中文原文），用完即删。默认流程删掉 `.srt` 后，会从 `[subbed].mp4` 的内嵌字幕轨里读。
 
 **用 Agent 写**：对 Agent 说「总结一下 `<标题>` 这个视频」或直接给 YouTube 链接，Agent 自己读字幕、写文章，不需要配置模型。英文对话写英文文章，中文对话写中文。
 
