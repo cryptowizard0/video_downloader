@@ -62,6 +62,10 @@ NOTES_MAX_TOKENS = 4096
 # many times. Reasoning models count their thinking toward max_tokens too, so a long
 # input can leave too little room for the article in one reply.
 MAX_CONTINUATIONS = 3
+# A reply that used max_tokens up thinking, before writing anything, is asked again
+# with 4x the limit, up to this. Larger than most models' output cap; a service that
+# refuses the raised limit gets its message shown.
+THINKING_MAX_TOKENS = 65536
 CONTINUE_PROMPT = (
     "上面的回复因为长度上限在这里断开了。请从断开的地方原样接着写：不要重复已经写过的内容，"
     "不要加任何说明，也不要重新开头；断在半句话中间时，就从那半句接着写。"
@@ -483,6 +487,37 @@ def write_article(text_file: Path, lang: str, source_url: str | None, output: Pa
     header = input_header(meta, lang, source_url)
     usage = {"input": 0, "output": 0, "calls": 0}
 
+    def reply(messages: list[dict], limit: int, what: str) -> tuple[str, str, int]:
+        """One chat call: (text, finish_reason, limit used). A reply that spent the
+        whole limit thinking and wrote nothing is asked again with a higher limit:
+        continuing cannot help there, since the thinking itself is not sent back."""
+        first = limit
+        while True:
+            try:
+                piece, tokens, finish = chat(settings, messages, limit, strip=False)
+            except LlmError as exc:
+                if limit == first:
+                    raise
+                # Often the service refusing a limit above the model's own output cap.
+                raise LlmError(
+                    f"模型的思考过程就用完了输出上限 {first} tokens，{what}还没开始写；"
+                    f"把上限调到 {limit} 重试时失败：{exc}。请换一个不带思考的模型。"
+                ) from None
+            usage["input"] += tokens["input"]
+            usage["output"] += tokens["output"]
+            usage["calls"] += 1
+            if finish != "length" or piece.strip():
+                return piece, finish, limit
+            if limit >= THINKING_MAX_TOKENS:
+                raised_note = f"（已从 {first} 自动调大）" if limit != first else ""
+                raise LlmError(
+                    f"模型的思考过程就用完了输出上限 {limit} tokens{raised_note}，{what}还没开始写。"
+                    "请换一个不带思考的模型，或在设置页的高级选项里把 max_tokens 调得更大。"
+                )
+            raised = min(limit * 4, THINKING_MAX_TOKENS)
+            progress(f"模型思考用完了 {limit} tokens 还没开始写{what}，上限调到 {raised} 重试")
+            limit = raised
+
     def call(system: str, user: str, max_tokens: int, what: str) -> str:
         """One reply, written in batches: a reply cut off by max_tokens is continued."""
         prompt = [{"role": "system", "content": system}, {"role": "user", "content": user}]
@@ -491,15 +526,7 @@ def write_article(text_file: Path, lang: str, source_url: str | None, output: Pa
         for batch in range(1, MAX_CONTINUATIONS + 2):
             if batch > 1:
                 progress(f"{what}较长，接着写第 {batch} 批")
-            piece, tokens, finish = chat(settings, messages, max_tokens, strip=False)
-            usage["input"] += tokens["input"]
-            usage["output"] += tokens["output"]
-            usage["calls"] += 1
-            if finish == "length" and not piece.strip():
-                raise LlmError(
-                    f"模型的思考过程就用完了输出上限 {max_tokens} tokens，{what}还没开始写。"
-                    "请在设置页的高级选项里调大 max_tokens（推理模型建议 32768 或更高），或换一个不带思考的模型。"
-                )
+            piece, finish, max_tokens = reply(messages, max_tokens, what)
             text = join_continuation(text, piece)
             if finish != "length":
                 break
