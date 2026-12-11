@@ -56,10 +56,13 @@ if [[ "${has_format}" -eq 0 ]]; then
 fi
 
 if [[ "${has_sort}" -eq 0 ]]; then
-  # QuickTime plays H.264 + AAC on every Mac; AV1/VP9 + Opus often fail.
-  # Prefer avc (then h265 > vp9 > av1) and m4a audio. On YouTube this usually caps
-  # quality at 1080p; pass your own -S (e.g. -S res) to rank by resolution instead.
-  args+=(-S "+vcodec:avc,+acodec:m4a")
+  # Highest resolution first. Among formats of the same resolution prefer avc
+  # (then h265 > vp9 > av1) and m4a audio, which QuickTime plays on every Mac.
+  # Above 1080p YouTube usually offers only VP9/AV1, which older Macs' QuickTime
+  # may not play; pass -S "+vcodec:avc,res" to cap at what H.264 offers.
+  # res must come before acodec: "bv*" also matches muxed formats, and ranking
+  # audio first makes 360p format 18 (video + m4a) beat 1080p video-only streams.
+  args+=(-S "res,+vcodec:avc,+acodec:m4a")
 fi
 
 if [[ "${whole_list}" -eq 1 ]]; then

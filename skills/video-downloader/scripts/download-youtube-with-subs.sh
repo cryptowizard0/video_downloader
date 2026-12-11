@@ -89,21 +89,23 @@ fi
 
 subbed_path="$("${mux_subs}" --original "${original_lang:-en}" "${video_path}" "${subtitle_path}" | tail -n 1)"
 
+# Check [subbed].mp4 really has video and subtitle tracks. A download cut short
+# (e.g. by a dropped connection) can leave a video with no readable frames, and
+# ffmpeg then writes a subtitle-only file; report that as a failure, not success.
+stream_types="$(ffprobe -v error -show_entries stream=codec_type -of csv=p=0 "${subbed_path}" 2>/dev/null || true)"
+if ! grep -qx video <<<"${stream_types}" || ! grep -qx subtitle <<<"${stream_types}"; then
+  echo "couldn't confirm video and subtitle tracks in ${subbed_path}; the download is probably incomplete. Kept the original video and .srt files; delete the folder and download again" >&2
+  exit 1
+fi
+
 # [subbed].mp4 now holds the video, audio and subtitles, so the sources are
-# duplicates. Delete them only after confirming its video and subtitle tracks.
-if [[ "${keep_original}" -eq 0 || "${keep_subs}" -eq 0 ]]; then
-  stream_types="$(ffprobe -v error -show_entries stream=codec_type -of csv=p=0 "${subbed_path}" 2>/dev/null || true)"
-  if grep -qx video <<<"${stream_types}" && grep -qx subtitle <<<"${stream_types}"; then
-    if [[ "${keep_subs}" -eq 0 ]]; then
-      # Patterns that match nothing stay literal, and rm -f ignores them.
-      rm -f -- "${subdir}/${base_name}".*.srt "${subdir}/${base_name}".*.vtt
-    fi
-    if [[ "${keep_original}" -eq 0 ]]; then
-      rm -f -- "${video_path}"
-    fi
-  else
-    echo "couldn't confirm video and subtitle tracks in ${subbed_path}; keeping the original video and .srt files" >&2
-  fi
+# duplicates.
+if [[ "${keep_subs}" -eq 0 ]]; then
+  # Patterns that match nothing stay literal, and rm -f ignores them.
+  rm -f -- "${subdir}/${base_name}".*.srt "${subdir}/${base_name}".*.vtt
+fi
+if [[ "${keep_original}" -eq 0 ]]; then
+  rm -f -- "${video_path}"
 fi
 
 echo "${subbed_path}"

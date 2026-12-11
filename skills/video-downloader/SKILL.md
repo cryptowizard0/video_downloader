@@ -65,7 +65,7 @@ description: 使用 yt-dlp 下载在线视频（YouTube、Bilibili、Twitter/X�
 
 - 没传 `-o` 时，输出到 `<下载目录>/<title>/<title>.<ext>`
 - 没传 `-f` 时：有 `ffmpeg` 就下载最佳音视频并合并成 MP4；没有 `ffmpeg` 就只选单文件、非 m3u8 的格式
-- 没传 `-S` 时：优先选 QuickTime 在所有 Mac 上都能播的 H.264 视频 + AAC 音频，没有才依次退回 H.265、VP9、AV1。YouTube 上 H.264 一般最高 1080p；要更高画质可以传 `-S res`（AV1/VP9 在较老的 Mac 上 QuickTime 可能播不了）
+- 没传 `-S` 时：优先选分辨率最高的格式；同分辨率下优先 QuickTime 在所有 Mac 上都能播的 H.264 视频 + AAC 音频，没有才依次退回 H.265、VP9、AV1。YouTube 上 1080p 以上一般只有 VP9/AV1，较老的 Mac 上 QuickTime 可能播不了（可以用 IINA）；想要 QuickTime 稳定能播，可以传 `-S "+vcodec:avc,res"`，H.264 一般最高 1080p
 - 没传 `--yes-playlist` 时只下载一个视频，见上面的"一次只下载一个视频"
 - 其余参数原样传给 yt-dlp
 
